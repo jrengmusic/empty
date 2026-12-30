@@ -26,7 +26,7 @@ Runtime::Runtime (const jam::File& file)
     setpgid = library.getFunction<std::remove_pointer_t<decltype (setpgid)>> ("setpgid");
     tcsetpgrp = library.getFunction<std::remove_pointer_t<decltype (tcsetpgrp)>> ("tcsetpgrp");
     setsid = library.getFunction<std::remove_pointer_t<decltype (setsid)>> ("setsid");
-    cygwinInternal = library.getFunction<std::remove_pointer_t<decltype (cygwinInternal)>> ("cygwin_internal");
+    waitpid = library.getFunction<std::remove_pointer_t<decltype (waitpid)>> ("waitpid");
     pthreadCreate = library.getFunction<std::remove_pointer_t<decltype (pthreadCreate)>> ("pthread_create");
     pthreadJoin = library.getFunction<std::remove_pointer_t<decltype (pthreadJoin)>> ("pthread_join");
     poll = library.getFunction<std::remove_pointer_t<decltype (poll)>> ("poll");
@@ -37,6 +37,6 @@ Runtime::Runtime (const jam::File& file)
 bool Runtime::isLoaded() const noexcept
 {
     return openpty != nullptr and ioctl != nullptr and read != nullptr and write != nullptr and close != nullptr
-           and dup != nullptr and dup2 != nullptr and spawnv != nullptr and kill != nullptr and signal != nullptr and setpgid != nullptr and tcsetpgrp != nullptr and setsid != nullptr and cygwinInternal != nullptr and pthreadCreate != nullptr
+           and dup != nullptr and dup2 != nullptr and spawnv != nullptr and kill != nullptr and signal != nullptr and setpgid != nullptr and tcsetpgrp != nullptr and setsid != nullptr and waitpid != nullptr and pthreadCreate != nullptr
            and pthreadJoin != nullptr and poll != nullptr and errorNumber != nullptr and getOsfhandle != nullptr;
 }

@@ -40,7 +40,7 @@ among ours.
    thread. The Finder index and the document loader run their jobs on their own
    `jam::ThreadPool`. The clock and the history writer run on the serial event contexts
    of `jam::SerialContext`: a serial GCD queue on macOS, a pool of one thread
-   on Windows (`jam_SerialContext.cpp`, constructor). ARCHITECT: *"why cant we use AUDIO thread as the
+   on Windows (`jam_SerialContext_mac.cpp:17-25`, `jam_SerialContext_windows.cpp:17-31`). ARCHITECT: *"why cant we use AUDIO thread as the
    READER thread?"*; *"Input: READER, Audio Thread, TTY. Output: Terminal LLGC. also
    Audio thread … Renderer is Vulkan … message thread"*.
    - **The TTY backend clocks the device in the PTY's rhythm.** Each readiness
@@ -206,7 +206,7 @@ among ours.
     runtime read and the bulk read of one pass, that bulk read gives its
     bytes to EVE. Echo backlog: the runtime gives at most 256 bytes of echo
     per call, echo first (`pty.cc:635-637`, `:686-693`). The pass reads the
-    pty pipe after each runtime read (`cygwinPTY/Source/Session.cpp:221-225`).
+    pty pipe after each runtime read (`cygwinPTY/Source/Session.cpp:261-265`).
     With more than 256 bytes of echo waiting, echo and pty output interleave
     per 256 bytes of echo. ARCHITECT: *"we dont fight window, we dont fight
     msys2-cygwin, we dont fight juce, we empower our architecture with JAM to
@@ -215,6 +215,7 @@ among ours.
     clock still not synced to the rhythm, then synthesize the solution"*;
     *"measure. facts only. never leave any gaps for inference and
     assumptions"*; `/go` on this plan.
+    - `[AMENDED 2026-12-30]` **Exec session preservation, owned write buffer, and hash-folder unpack.** `Session::waitShell` (`cygwinPTY/Source/Session.cpp:177-191`) waits on the Cygwin PID via `runtime.waitpid` on a runtime pthread. `exec` keeps the same Cygwin PID, so `releaseTerminal` runs only after the shell exits. `jam::TerminalCygwinTTY` (`jam_TerminalCygwinTTY_windows.{h,cpp}`) preallocates an owned `jam::MemoryBlock writeBuffer` in `open()` and checks `HasOverlappedIoCompleted (&writeOverlapped)`. `ShellIntegration::getOrCreateCygwinPty` (`Source/ShellIntegration.cpp`) unpacks `eve-cygwinPTY.exe` atomically into `<shell-dir>/<CAST_CYGWIN_PTY_HASH>/` via `jam::ZipFile::getOrCreateUncompressed`.
 11. **One envelope, one path.** ARCHITECT: *"this is our open seam to transport,
     communicate, open API via shell scripting hence, any CLI … can use the exact
     consistent ONE path protocol"*. The envelope is
@@ -238,7 +239,7 @@ among ours.
       sets `sink=open` and gets no reply. With the `history` key, an accepted query
       is appended to the file of that name in the `history` folder of EVE's user
       cache directory, beside the `index` folder (`FinderIndex::addHistory`,
-      `jam_FinderIndex.cpp:7-8`). A ctrl+f request has no `history` key.
+      `jam_FinderIndex.cpp:79-85`). A ctrl+f request has no `history` key.
     - State and commands. ARCHITECT: *"all state machine that drives/driven by
       terminal "command" should be registered as non-automatable parameter to
       Model"*; *"all operations/methods from/to terminal registered to
@@ -472,7 +473,7 @@ layout event only).
        (`Swap::slotExtents`). `prepare` adds a live extent only when
        the slot size grows, of at least twice the current extent. It drops no
        ready slot, so no slot changes while the live job reads it
-       (`Swap::prepare`, `applyToLiveData`).
+       (`Swap::prepare`, `setLiveData`).
      - The image bytes go into image extents. An extent is reused when every
        image in it is released or owned by a line before the first line, and
        no image in it is held (`ImageRecord::getOrCreateImageExtent`,
@@ -530,7 +531,7 @@ layout event only).
          bounded.
        - Thread. `EVETerminalProcessor::prepare()` and `clearHistory()` run on
          the message thread (`EXPECT_MESSAGE_THREAD`). The VST2 wrapper prepares
-         only on `effMainsChanged` (`jam_Vst2Wrapper.cpp:35-43`), never from the
+         only on `effMainsChanged` (`jam_Vst2Wrapper.cpp:28-36`), never from the
          process callback.
      - `[AMENDED 2026-11-19]` Told workers. This item supersedes the names and
        the boundary storage of the item above. ARCHITECT: *"if
@@ -651,7 +652,7 @@ to 29b and 50 to 80. ARCHITECT: *"current understanding is the CANON moving forw
 
 **cwd tracking:** shell integration emits OSC 7; EVE updates `cwd` in the Model.
 
-**Path form:** the file URI is the transport form. The internal form is the path that `jam::File` takes natively: `C:/Users/x` on Windows, `/Users/x` on macOS. Each shell sends a conforming file URI in its own native terms: MSYS2 through `cygpath -m`, PowerShell through `$PWD.Path`. The `cwd` row holds the file URI. A reader gets the path through `jam::URL::getLocalFile`. ARCHITECT: *"`native` implementation always at the very first INPUT to read and very last OUTPUT"*; *"whatever juce implemented as `native` dont fight it"*; *"fix the cause not the symptoms, fix the design, design by contract. unidirectional data flow"*.
+**Path form:** the file URI is the transport form. The internal form is the path that `jam::File` takes natively: `C:/Users/x` on Windows, `/Users/x` on macOS. Each shell sends a conforming file URI in its own native terms: MSYS2 through `_eve_cwd` (`Source/shell/eve`: direct `/<DRIVE>:<rest>` transform for `/[a-zA-Z]` paths, `cygpath -m` fallback), PowerShell through `$PWD.ProviderPath`. The `cwd` row holds the file URI. A reader gets the path through `jam::URL::getLocalFile`. ARCHITECT: *"`native` implementation always at the very first INPUT to read and very last OUTPUT"*; *"whatever juce implemented as `native` dont fight it"*; *"fix the cause not the symptoms, fix the design, design by contract. unidirectional data flow"*.
 
 **Column lists:** the TextEditor tracks the column lists of the history. ARCHITECT:
 *"Left/Right Panel is NOT for ls/eza whatever CLI run as file list"*; *"ls can be
@@ -1028,7 +1029,7 @@ The content SSOT is the terminal wire bytes. `AnsiDocument` parses them into a
   to the three slots of the live extent through a FIFO
   (`Swap::setLiveLines`). `jam::History` reads each line in
   place through `Swap::setLineData`. `prepare` keeps the live
-  extent when the slot size does not grow, and drops a ready slot
+  extent when the slot size does not grow, and drops no ready slot
   (`jam_document/document/jam_Swap.cpp`). Rulings: Feature 2, item 3, block
   `[AMENDED 2026-11-19]`.
 - **Pull:** on each vblank of its display (`jam::VBlankAttachment`), the
@@ -1264,8 +1265,8 @@ dark values of its base block. A validation or column error goes to
 **ANSI colours.** The cast table `AnsiColours` (`jam/cast/terminal.md`) gives the default
 of all 256 indexes (`map::defaultAnsiColours`). `jam::StyleTerminal::registerStyle` sets these defaults
 on the `jam::StyleSheet` as indexed colour ids. The `.appearance` block of `Source/layout/style.css`
-(`:79-95`) then overrides indexes 0–16 with the keys `--Ansi--colour0ColourId` to
-`--Ansi--colour16ColourId`. The other indexes keep the defaults.
+(`:79-96`) then overrides indexes 0–16 (`--Ansi--colour0ColourId` to
+`--Ansi--colour16ColourId`) and index 188 (`--Ansi--colour188ColourId`). The other indexes keep the defaults.
 Index 16 is blank: alpha 0, so a cell with that background fills nothing, and a glyph
 with that foreground takes the default text colour. An application asks for a
 transparent background with index 16. Index 0 stays `BUNKER`, so only index 16 is blank.

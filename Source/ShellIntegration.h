@@ -32,15 +32,15 @@ public:
 
 #if JAM_WINDOWS
     /**
-     * @brief Unpacks the cygwin PTY helper archive into a folder, unless the folder already holds the helper.
+     * @brief Returns the Cygwin PTY helper executable, unpacking it atomically into a build-hash folder when absent.
      *
-     * The build defines the hash of the helper files. The call keeps the hash in a stamp file in the folder.
-     * When the stamp matches the hash and the helper exists, the call skips the unpack.
-     * The call writes the stamp after an unpack, when the helper exists.
+     * Unpacking under `directory/<CAST_CYGWIN_PTY_HASH>/` via `jam::ZipFile::getOrCreateUncompressed`
+     * lets Debug and Release builds coexist on Windows without colliding on a locked `eve-cygwinPTY.exe`.
      * When more than one archive resource exists, the last one gives the result.
      *
-     * @param directory  Folder that receives the unpacked files.
-     * @return           Helper executable named by the first entry of the archive. An empty File when no archive resource exists or the unpack fails.
+     * @param directory  Parent shell folder that holds the build-hash subdirectory.
+     * @return           Helper executable named by the first archive entry, or an empty File when no archive exists or extraction fails.
+     * @see jam::ZipFile::getOrCreateUncompressed
      */
     static jam::File getOrCreateCygwinPty (const jam::File& directory);
 #endif
@@ -107,16 +107,4 @@ private:
      * @return       File name of the shell without its extension, so that `pwsh.exe` and `/usr/bin/pwsh` give `pwsh`.
      */
     static jam::String getShellKey (std::string_view shell);
-
-#if JAM_WINDOWS
-    /**
-     * @brief Unpacks one archive resource into a folder, or reuses the helper that the folder holds.
-     *
-     * @param resourceName  BinaryData name of the archive.
-     * @param directory     Folder that receives the unpacked files.
-     * @param isOffloaded   `true` when the stamp matches the build hash. With the helper present, the call skips the unpack.
-     * @return              Helper executable named by the first entry of the archive. An empty File when the unpack fails.
-     */
-    static jam::File getOrCreateCygwinPty (const char* resourceName, const jam::File& directory, bool isOffloaded);
-#endif
 };

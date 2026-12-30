@@ -40,7 +40,6 @@ namespace files
     const jam::Identifier bashIntegration           { "bash_integration.bash" };
     const jam::Identifier powershellIntegration     { "powershell_integration.ps1" };
     const jam::Identifier shellCommand              { "eve" };
-    const jam::Identifier cygwinPtyStamp            { ".cygwin-pty-stamp" };
     const jam::Identifier archiveExtension          { "zip" };
 
 /**______________________________END OF NAMESPACE______________________________*/

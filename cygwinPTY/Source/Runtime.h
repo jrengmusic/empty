@@ -70,7 +70,7 @@ public:
     int (*setpgid) (int, int) { nullptr };   ///< Binds `setpgid`, which sets the process group of a process.
     int (*tcsetpgrp) (int, int) { nullptr };   ///< Binds `tcsetpgrp`, which sets the foreground process group of a terminal.
     int (*setsid) () { nullptr };   ///< Binds `setsid`, which creates a session for the calling process.
-    uintptr_t (*cygwinInternal) (int, ...) { nullptr };   ///< Binds `cygwin_internal`, the Cygwin query call. The session uses it to get the Windows process id of a process.
+    int (*waitpid) (int, int*, int) { nullptr };   ///< Binds `waitpid`, which tracks the Cygwin PID across `exec` until the shell exits and reaps it.
     int (*pthreadCreate) (void**, const void*, void* (*) (void*), void*) { nullptr };   ///< Binds `pthread_create`, which starts a thread.
     int (*pthreadJoin) (void*, void**) { nullptr };   ///< Binds `pthread_join`, which waits for a thread to end.
     int (*poll) (Pollfd*, unsigned int, int) { nullptr };   ///< Binds `poll`, which waits until a descriptor is ready.

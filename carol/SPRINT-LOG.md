@@ -36,6 +36,71 @@
 
 ## SPRINT HISTORY
 
+## Sprint: Cygwin PTY Exec Session, Overlapped Write Isolation, Debug/Release Isolation, Audit, and Doxygen Pass ✅
+
+**Date:** 2026-12-30
+**Duration:** one session.
+**Scope (ARCHITECT):**
+- Verify `RFC-cygwin-pty-exec-session.md` (`exec zsh` `can't set tty pgrp: invalid argument`) and fix it.
+- Investigate `cdcd%` / `%` echo leak and active prompt lag on `cd`.
+- Isolate Debug builds from Release builds across `eve` and `end` (`"DEBUG IS DEBUG, RELEASE IS RELEASE. FIX IT"`).
+- Write `RFC-msys2-native-prompt-conpty-echo.md` documenting the `zoxide` + `oh-my-posh` ConPTY `transfer_input` root cause.
+- `/audit`, post-audit doxygen pass, `/log`, commit and push.
+
+### Agents Participated
+- CONDUCTOR: built `PLAN-cygwin-pty-exec-session.md`, validated every Engineer edit and Auditor finding, wrote `RFC-msys2-native-prompt-conpty-echo.md`, synced root docs, wrote all header doxygen blocks, and logged this sprint.
+- Engineer: implemented Steps 1 and 2, Debug/Release isolation, ephemeral ODE capture and cleanup, all Slice 1 and Slice 2 audit fixes, and deleted completed `PLAN-cygwin-pty-exec-session.md`.
+- Auditor: 1 pre-plan Goldfish review (`5` findings) and 3 post-code Goldfish slices (`34` findings).
+- Librarian: verified `msys-2.0.dll` exports (`waitpid`, no `waitid`), Cygwin `setpgid`/`setsid` rules (`winsup/cygwin/syscalls.cc:3356-3387,1215-1232`), and ConPTY `transfer_input` (`winsup/cygwin/fhandler/pty.cc:2660-2667,4469-4785`).
+- Housekeeper (`caroline`): UMI/project discovery, git evidence, and commit/push operations.
+- Instrumentalist (`caroline`): Release `cygwinPTY` builds and archive packs (`13/13`, 0 errors, 0 warnings).
+
+### Files Modified (22 total)
+eve (13):
+- `cygwinPTY/Source/Runtime.{h,cpp}` — replaced `cygwinInternal` with `waitpid` (`msys-2.0.dll` ordinal 1642) and updated doxygen.
+- `cygwinPTY/Source/Session.{h,cpp}` — replaced `shellProcess` / `shellExit` with `waitShell()` on `shellThread` (`std::atomic<int> shell`, `const releaseTerminal`, bounded `~Session()` teardown with `killSignal`, fast-exit `spawned` fix) and updated doxygen.
+- `Source/windows/eve-cygwinPTY v0.0.1 Windows.zip` — rebuilt and packed Release `eve-cygwinPTY.exe`.
+- `Source/ShellIntegration.{h,cpp}` — delegated `getOrCreateCygwinPty` to `jam::ZipFile::getOrCreateUncompressed` under `<CAST_CYGWIN_PTY_HASH>/`, narrowed constant scopes, removed `cygwinPtyStamp` usage, and updated doxygen.
+- `Source/shell/eve` — converted MSYS2 `/<drive>` paths in-shell in `_eve_cwd` (`${rest:-/}`), renamed zsh read-only `status` to `code`, guarded `${TMUX:-}` and `${BASH_SOURCE[0]:-}`, fixed `";expect="` match, and used `base64 --decode`.
+- `cast/files.md` — deleted orphaned `cygwin pty stamp` row.
+- `RFC-msys2-native-prompt-conpty-echo.md` — new RFC documenting MSYS2 ConPTY `transfer_input` re-echoes and prompt lag with `zoxide` and `oh-my-posh`.
+- `SPEC.md`, `README.md`, `DEBT.md`, `CLAUDE.md` — synced docs to codebase SSOT and ASD-STE100.
+- `carol/SPRINT-LOG.md` — this entry (oldest entry rotated out to keep 5).
+
+jam (4):
+- `jam_terminal/tty/native/jam_TerminalCygwinTTY_windows.{h,cpp}` — added owned `MemoryBlock writeBuffer` preallocated in `open()`, removed `numWriting` shadow state, switched `write()` and `close()` to `HasOverlappedIoCompleted`, narrowed file-local constants, removed `#include <windows.h>`, added namespace banners, and updated doxygen.
+- `jam_core/zip/jam_ZipFile.{h,cpp}` — extracted `ZipFile::getOrCreateUncompressed` with atomic `.staging` extraction and `moveFileTo` promotion, plus doxygen.
+
+end (5):
+- `Source/plugins/Nexus.{h,cpp}` — made `getOrCreatePlugin()` `static`, delegated to `jam::ZipFile::getOrCreateUncompressed` under `<CAST_PLUGINS_HASH>/`, omitted restated defaults, named `waitForever`, and updated doxygen.
+- `Source/Main.{h,cpp}` — returned `false` from `ENDApplication::isServer()` under `#if JAM_DEBUG`, named `noWaitMilliseconds`, and updated doxygen.
+- `cast/files.md` — deleted orphaned `plugins stamp` row.
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+- [x] Post-audit `cygwinPTY` Release build compiled `jam_core`, `jam_terminal`, and `eve-cygwinPTY.exe` clean (`13/13`, 0 errors, 0 warnings) and packed `Source/windows/eve-cygwinPTY v0.0.1 Windows.zip`.
+- [x] All ephemeral ODE `Logger::write` diagnostics removed before `/audit`.
+
+### Problems Solved
+- **`exec zsh` broke `tcsetpgrp` (`EINVAL`).** `Session` watched one Win32 process handle (`shellProcess`), which signaled when Cygwin `exec` replaced the Win32 image and triggered `releaseTerminal()`. `Session::waitShell()` now tracks the Cygwin PID via `runtime.waitpid` on `shellThread`, verified clean at runtime.
+- **Overlapped input write collision in `TerminalCygwinTTY`.** `tty->write (input)` (`Source/EVETerminalProcessor.cpp:798`) and `tty.write (reply)` (`jam_TerminalProcessor.cpp:146`) shared one `writeOverlapped` and `numWriting` counter without owning the buffer. `TerminalCygwinTTY` now owns a preallocated `MemoryBlock writeBuffer` and uses `HasOverlappedIoCompleted`.
+- **Debug/Release lock and server collision on Windows.** `ShellIntegration::getOrCreateCygwinPty` and `Nexus::getOrCreatePlugin` overwrote shared unversioned binaries locked by Release `END.exe`, and Debug `END.exe` attached to Release's `serverLock`. Both now unpack atomically into `<hash>/` directories via `jam::ZipFile::getOrCreateUncompressed`, and Debug `ENDApplication::isServer()` returns `false`.
+- **Root cause of `cdcdcd%` / prompt lag isolated.** Wire capture (`EVE VST.ode`) and `winsup/cygwin/fhandler/pty.cc:2660-2667,4469-4785` proved `msys-2.0.dll` activates ConPTY and runs `transfer_input` on native Win32 `oh-my-posh.exe` and `zoxide.exe`. Disabling both in `zshrc` confirmed zero leaks and zero lag. Captured in `RFC-msys2-native-prompt-conpty-echo.md`.
+- **Audit fixes (`34/34` resolved).** Fixed `openShell()`/`waitShell()` fast-exit race, zsh `status` read-only collision and `/d` root path in `Source/shell/eve`, atomic zip staging in `jam::ZipFile::getOrCreateUncompressed`, orphaned stamp rows, constant scopes, default arguments, and root docs sync.
+
+### State for Continuation
+- None — sprint fully closed, nothing open.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- `DEBT-20261105T000000` — Windows WIC `eve preview` and Windows keyboard focus runtime checks remain deferred by ARCHITECT.
+
+---
+
 ## Sprint: Peer Keyboard Focus With JUCE Parity, Finder Open Lag, Audit, and Doxygen Pass ✅
 
 **Date:** 2026-12-25
@@ -290,74 +355,3 @@ Outside the two repositories, not committed by this sprint:
 ### Debts Deferred
 - `DEBT-20261105T000000`: Windows runtime test of the image preview (unchanged).
 
----
-
-## Sprint: EVE and cygwinPTY Free From JUCE (Stage 8, Step 45), Audit, and Doxygen Pass ✅
-
-**Date:** 2026-12-21
-**Duration:** several sessions. The start time is not recorded.
-**Scope (ARCHITECT):** `PLAN-eve-juce-free.md` (locked): remove JUCE from `eve` and `eve/cygwinPTY`, keep saved JUCE DAW sessions loading, pay the `eve` part of `DEBT-20261210T105612`, remove `MessageManagerLock` from the state save. Then the runtime reports of the cutover, then `/audit`, the doxygen pass, `/log`, commit and push.
-
-### Agents Participated
-- CONDUCTOR: the plan, the briefs, the read of each Engineer change and each finding, the runtime traces, 1 to 2 line fixes, the doxygen corrections, this log.
-- Engineer: PLAN Steps 1 to 9, the `jam` fixes, the audit fixes in three batches.
-- Auditor: six slices, one for each PLAN audit slice.
-- Housekeeper (`caroline --mcp`): doxygen blocks, git evidence, the commits. CONDUCTOR corrected each block against the code.
-- Instrumentalist (`caroline --mcp`): two verification builds, the `whatdbg` traces.
-
-### Files Modified
-jam:
-- `jam_data_structures/model/jam_Model.{h,cpp}`: `setValuesFrom` flushes the pending producer writes, then writes the source values. `copyState` is `const`.
-- `jam_data_structures/model/jam_Parameters.{h,cpp}`: `setValuesOnto`, protected, gives the snapshot of `copyState`.
-- `jam_audio_processors/utilities/jam_AudioModel.{h,cpp}`: `const copyState`. `replaceState` redirects the tree, so each listener follows it. The page helpers are file-local. Two dead `const` overloads are deleted.
-- `jam_audio_processors/view/jam_PluginEditor.{h,cpp}`: `propertiesRedirected` joins the new tree.
-- `jam_gui_basics/application/jam_Application.{h,cpp}`: new. The application base with the macOS main menu and the target of the quit command.
-- `jam_events/messages/jam_ApplicationBase.{h,cpp}`, `jam_events/native/jam_MessageManagerNative_mac.cpp`: the `NSApplication` loop, and `appWillTerminateByForce` for a quit that ends the process inside the loop.
-- `jam_gui_basics/native/jam_MenuBar_mac.mm`, `jam_gui_basics/menus/jam_MenuBarModel.h`: `initialiseMacMainMenu`.
-- `jam_graphics/fonts/{jam_Typeface.cpp,jam_Font.cpp,jam_GlyphRasterizer.{h,cpp}}`, `jam_graphics/native/jam_GlyphRasterizer_mac.mm`: synthetic bold applies only when no bold face exists.
-- `jam_plugin_client/native/jam_AudioUnitWrapper.mm`: the state key is `jucePluginState`, the key of the JUCE builds.
-- `jam_core/native/jam_ObjCClass_mac.h`: moved from `jam_gui_basics/native`.
-- `modules.md`, `cast/jam.cast`.
-
-eve:
-- `project-info.md`, `cast/{cmake.cast,spell.md,source.cast,files.md,identifiers.md}`, `CMakeLists.txt`: the `jam.cast` blocks. No `juce.cast`.
-- `Source/*`: every type is a JAM type. The state save takes a `const` snapshot with no lock.
-- `cygwinPTY/*`: the manifest, the template and the sources without JUCE.
-- `cygwinPTY/cast/.cast-format`: the width is a fraction. `cast` rejected the old value, so the manifest did not generate.
-
-### Alignment Check
-- [x] BLESSED principles followed
-- [x] NAMES.md adhered
-- [x] MANIFESTO.md principles applied
-- [ ] The state save and load off the message thread is open (State for Continuation 1).
-- [x] The doxygen edits compile: the debug build of the icon trace ran after them and was clean. `doxygen` gives no warning on the changed headers.
-
-### Problems Solved
-- **Missing prompt and wrong cursor row after `ls`.** Commit `4050d18` replaced the owner call `setValuesFrom` with a direct write to the tree and a full sync. The sync copied an unflushed `lineIndex` of -1 over the live 3. The view then waited for lines that did not exist. `Model::setValuesFrom` flushes first. Trace: one history job, OSC 133 D then A. `heldLine` changed 2 times; it changed 65,415 times before the fix.
-- **Cmd+Q crash, and no menu.** The loop is the `NSApplication` loop, and the forced end runs the same teardown as `main()`.
-- **Bold text.** The bold face draws when it exists.
-- **Audit, resolved.** The AU state key (a session of the JUCE build would load empty). Listeners lost after a state restore. A pending update that ran after the terminal processor was destroyed. The quit command had no target, so a shell exit did not close the standalone. An ambiguous overload in `Session.cpp` that does not compile on Windows. Unchecked results of the script write, the settings save and the history append. Dead overrides, dead rows, and duplicated helpers.
-- **Audit, rejected with a read.** The Debug pack for END (commit `6ddd926` is ARCHITECT's ruling). The deletion of `versionNumber` (its value was wrong, and it is fixed). The `File` parameter of `Runtime` (PLAN Step 3.2). `/wd4244` and the LTO flag pair (a Windows build must prove them). The `ProjectInfo` output (each CAST project has it). The result of `setExecutePermission` (always `false` on Windows by design). The byte format of the saved state (the installed JUCE build already writes the JAM format, blob `9a823419c`).
-- **Mistake owned.** An audit fix put aliases inside backticks. `cast` reads a backtick span verbatim (`cast/SPEC.md:320`). The build was clean, but the 14 shared SVG icons were not embedded and `productWebsite` held the alias name. CONDUCTOR found it by a read of the generated `CMakeLists.txt`. The rows are correct: 101 embedded resources, 87 before.
-- **PLAN drift where the code is right.** 26 modules, not 27. `CAST_MODULE_PATH` and `@module-path`. `jam::Application` in Step 9.2. No detector runs in a plugin build, because `jam.cast:475` sets `JAM_LEAK_DETECTOR=0`, so the zero-leaks check of gate G4 has no source.
-
-### State for Continuation
-- **1. Ruling: state save and load on a host thread.** The wrappers call `saveState` and `loadState` on the thread of the host (`jam_PluginWrapper.cpp:172-181`). `Properties::createCopy` asserts the owner thread (`jam_Properties.cpp:1279`). The PLAN Thread Table promises a read from other threads with no lock. `SPEC.md:1084` still names the message manager lock.
-- **2. Ruling: a short write to a full pty in `cygwinPTY`** (`cygwinPTY/Source/Session.cpp:24-33`). The rest of the bytes waits for the next key or resize. `SPEC.md:181-184` asks for a full drain with no wait.
-- **3. Ruling: Linux.** `jam_SerialContext.h` exists for macOS and Windows only. `SPEC.md:29` lists macOS and Windows.
-- Step 46 is open: the terminal scripts, a saved JUCE DAW session, the plugin validators, the DAW matrix, gates G4 to G8. ARCHITECT has not reported a run since the `lineIndex` fix.
-- `cygwinPTY` and the Windows branches are not compiled. A macOS run of `cast cygwinPTY/cast/spell.md` generates the files, then fails at the compile, because the program needs `windows.h`.
-- The icon trace stopped at `EVEStandaloneApp.cpp:63` with the resources in the program. During the start, worker threads give each embedded SVG to ImageIO as a raster image. ImageIO writes `could not find plugin for image source` to stderr for each one. The caller is not read yet. A look at the icons in the running app is open.
-- A `whatdbg` trace stays at `whatdbg disconnect` in the `caroline` status while the local model writes the report (168 s in the last run). Do not cancel it.
-- Not started: Ctrl+v in vim enters the visual block of the TextEditor (the key data is `jam/cast/gui_basics.md`). The MoltenVK `endFrame` crash on a vim exit with the status bar visible.
-- `CLAUDE.md` and `SPEC.md` still describe the JUCE build.
-- Doxygen: `ninja doxygen` has no target. Housekeeper ran `doxygen` with a Doxyfile that follows `~/.config/nvim/doxygen`. The XML in `docs/` is not regenerated (`<leader>bd`).
-- The `jam` commit also holds the work of the parallel `ling` session: `jam_Thread`, `jam_ThreadPool`, `jam_Document.cpp`, `jam_JsonLanguageDocument.cpp`, `jam_ByteFIFO.h`, `cast/juce.cast` and header doxygen. It compiled in both builds of this sprint. This sprint did not audit it.
-
-### Debts Paid
-- `DEBT-20261210T105612`: the `eve` part only. The entry stays in `jam/DEBT.md` until `end` is done (Stage 9).
-
-### Debts Deferred
-- `DEBT-20261105T000000`: Windows runtime test of the image preview (unchanged).
-
----

@@ -62,7 +62,7 @@ Standalone, VST, VST3 and AU, on macOS (Intel and Apple silicon) and Windows. EN
 
 ## How
 
-**Requirements:** a C++17 compiler (Xcode clang on macOS, MSVC on Windows), CMake 4.2 or newer, Ninja, ccache, Doxygen, CAST, the Vulkan SDK in `../../Vulkan`, and the JAM framework beside this repository (`../jam`).
+**Requirements:** a C++17 compiler (Xcode clang on macOS, MSVC or clang-cl on Windows), CMake 4.2+, Ninja, ccache, Doxygen, CAST, Vulkan SDK (`../../Vulkan`), and JAM (`../jam`).
 
 ```bash
 cast cast/spell.md --debug
@@ -70,7 +70,7 @@ cast cast/spell.md --debug
 
 `project-info.md` is the source of the build metadata; `CMakeLists.txt` is generated from it.
 
-On first launch, EVE writes its app config to `~/.config/end/eve/display.md`: display settings, key bindings, settings, and window chrome. In each host, END included, EVE reads its theme from `~/.config/end/eve/theme.md`, and writes the default there when that file is missing or older. The theme is the tree of the one `Source/layout/style.css`: the `:root` palette of named colours, the `.appearance` colour ids and font ids (with the 16 ANSI colours plus index 16, which is blank for a transparent background), the `.metrics` rows, the fonts from the `@font-face` rules, and the `.markdown` overrides. A `.DARK` block gives the dark values of its base block. Every key is plain lower-case words. The binary carries the defaults; a valid copy on disk overlays them row by row. A file with an error keeps the defaults and shows the error in EVE's overlay.
+On first launch, EVE writes its config to `~/.config/end/eve/display.md` (display settings, key bindings, settings, and window chrome). EVE reads its theme from `~/.config/end/eve/theme.md` and writes defaults when that file is missing or older. `Source/layout/style.css` defines the theme tree: `:root` palette, `.appearance` colours and fonts (ANSI 0–16 and 188, with 16 blank), `.metrics`, `@font-face` fonts, and `.markdown` overrides. Each `.DARK` block holds the dark values of its base block. Every key uses lower-case words. Valid disk files overlay binary defaults row by row; errors keep defaults and show in EVE's overlay.
 
 | Feature | Status |
 |---------|--------|

@@ -17,8 +17,18 @@ Session::Session (const Runtime& sessionRuntime, HANDLE sizeHandle, int64_t pack
 
 Session::~Session()
 {
+    static constexpr int killSignal { 9 };
+
     runtime.pthreadJoin (masterReader, nullptr);
-    runtime.close (master);
+
+    if (master >= 0)
+        runtime.close (master);
+
+    if (const auto pid { shell.load (std::memory_order_acquire) }; pid > 0)
+        runtime.kill (pid, killSignal);
+
+    if (shellThread != nullptr)
+        runtime.pthreadJoin (shellThread, nullptr);
 }
 
 void Session::handleAsyncUpdate()
@@ -41,12 +51,12 @@ void Session::handleAsyncUpdate()
 
 bool Session::openShell()
 {
-    static constexpr int setControllingTerminal { 0x540E };
+    static constexpr int setControllingTerminal { 0x540e };
     static constexpr std::array<int, 2> backgroundTerminalSignals { 21, 22 };
     static constexpr uintptr_t ignoreAction { 1 };
-    static constexpr int getWindowsProcessId { 18 };
 
     int slave { -1 };
+    int spawned { -1 };
     const auto ptyResult { runtime.openpty (&master, &slave, nullptr, nullptr, &startSize) };
 
     if (ptyResult == 0)
@@ -55,24 +65,34 @@ bool Session::openShell()
 
         if (cttyResult == 0)
         {
-            shell = spawnShell (slave);
+            spawned = spawnShell (slave);
 
-            if (shell > 0)
+            if (spawned > 0)
             {
+                shell.store (spawned, std::memory_order_release);
+
                 for (const auto backgroundSignal : backgroundTerminalSignals)
                     runtime.signal (backgroundSignal, reinterpret_cast<void (*) (int)> (ignoreAction));
 
-                runtime.setpgid (shell, shell);
-                runtime.tcsetpgrp (slave, shell);
-                shellProcess.reset (OpenProcess (SYNCHRONIZE, FALSE, static_cast<DWORD> (runtime.cygwinInternal (getWindowsProcessId, shell))));
-                EXPECT (shellProcess != nullptr);
+                runtime.setpgid (spawned, spawned);
+                runtime.tcsetpgrp (slave, spawned);
             }
         }
 
         runtime.close (slave);
+
+        if (spawned > 0)
+        {
+            [[maybe_unused]] const auto isCreated { runtime.pthreadCreate (&shellThread, nullptr, [] (void* session) -> void*
+            {
+                static_cast<Session*> (session)->waitShell();
+                return nullptr;
+            }, this) == 0 };
+            EXPECT (isCreated);
+        }
     }
 
-    return shell > 0;
+    return spawned > 0;
 }
 
 int Session::spawnShell (int slave) const
@@ -132,9 +152,17 @@ bool Session::openRelays()
     stdio.onBytesReady = [this] (int numRead)
     {
         if (numRead < 0)
-            jam::MessageManager::callAsync ([this] { runtime.kill (shell, hangupSignal); });
+        {
+            jam::MessageManager::callAsync ([this]
+            {
+                if (const auto pid { shell.load (std::memory_order_acquire) }; pid > 0)
+                    runtime.kill (pid, hangupSignal);
+            });
+        }
         else
+        {
             triggerAsyncUpdate();
+        }
     };
 
     sizes.prepare (bufferSize);
@@ -144,25 +172,34 @@ bool Session::openRelays()
         triggerAsyncUpdate();
     };
 
-    shellExit.onReady = [this] (int)
-    {
-        jam::MessageManager::callAsync ([this] { releaseTerminal(); });
-    };
-
     const auto isStdioOpen { stdio.open (nullptr, bufferSize, maximumPeriodMilliseconds) };
     const auto isSizeReaderOpen { sizeReader.open (sizePipe.get(), nullptr, bufferSize, maximumPeriodMilliseconds) };
-    const auto isShellExitOpen { shellExit.open (nullptr, shellProcess.get()) };
 
-    if (isShellExitOpen)
-        shellExit.arm();
-
-    return isStdioOpen and isSizeReaderOpen and isShellExitOpen;
+    return isStdioOpen and isSizeReaderOpen;
 }
 
-void Session::releaseTerminal()
+void Session::waitShell()
 {
-    runtime.setpgid (0, shell);
-    runtime.setsid();
+    const auto shellPid { shell.load (std::memory_order_acquire) };
+    int status { 0 };
+    int reaped { -1 };
+
+    do
+    {
+        reaped = runtime.waitpid (shellPid, &status, 0);
+    }
+    while (reaped < 0 and *runtime.errorNumber() == interruptedCall);
+
+    shell.store (-1, std::memory_order_release);
+    releaseTerminal (shellPid);
+}
+
+void Session::releaseTerminal (int shellPid) const
+{
+    [[maybe_unused]] const auto pgidResult { runtime.setpgid (0, shellPid) };
+    EXPECT (pgidResult == 0);
+    [[maybe_unused]] const auto sidResult { runtime.setsid() };
+    EXPECT (sidResult >= 0);
 }
 
 Winsize Session::getWinsize (int64_t packed)
@@ -189,7 +226,10 @@ void Session::setWinsize()
         }
 
         if (consumed > 0)
-            runtime.kill (shell, windowChangeSignal);
+        {
+            if (const auto pid { shell.load (std::memory_order_acquire) }; pid > 0)
+                runtime.kill (pid, windowChangeSignal);
+        }
 
         return consumed;
     });
@@ -209,7 +249,10 @@ void Session::run()
         const auto masterPipe { reinterpret_cast<HANDLE> (runtime.getOsfhandle (master)) };
 
         if (not openRelays())
-            runtime.kill (shell, hangupSignal);
+        {
+            if (const auto pid { shell.load (std::memory_order_acquire) }; pid > 0)
+                runtime.kill (pid, hangupSignal);
+        }
 
         const auto readMaster = [this, masterPipe] (char* data, int maxBytes)
         {

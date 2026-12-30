@@ -39,7 +39,6 @@ namespace files
     extern const jam::Identifier bashIntegration;          ///< bash EVE hooks.
     extern const jam::Identifier powershellIntegration;    ///< PowerShell EVE hooks.
     extern const jam::Identifier shellCommand;             ///< Command that scripts run to reach EVE.
-    extern const jam::Identifier cygwinPtyStamp;           ///< Hash stamp of the pty helper archive last unpacked.
     extern const jam::Identifier archiveExtension;         ///< Extension of the pty helper archive in the binary data.
 
 /**______________________________END OF NAMESPACE______________________________*/

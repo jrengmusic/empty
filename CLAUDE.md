@@ -12,7 +12,7 @@
 | **Stack** | C++17, JAM framework, Vulkan renderer. No JUCE |
 | **Formats** | Standalone, VST, VST3, AU (`project-info.md`, `## plugin format`) |
 | **Platforms** | macOS 11.0+ (x86_64 + arm64), Windows 11 22H2+ (MSVC, clang-cl) |
-| **Root** | `/Users/jreng/Documents/Poems/dev/eve` |
+| **Root** | `/Users/jreng/Documents/Poems/dev/eve` (macOS), `D:/Poems/dev/eve` (Windows) |
 
 ---
 
@@ -35,11 +35,11 @@
 
 | Path | Role |
 |------|------|
-| `Source/EVEProcessor.h/.cpp` | Plugin entry, state serialisation (one `jam::AudioModel` tree with the terminal Model child), MASTER BYPASS parameter, `prepareToPlay` / `releaseResources` told to the terminal chain, `processBlock` audio only, `prepare()` → `prepareToPlay` |
-| `Source/EVETerminalProcessor.h/.cpp` | Terminal chain on its own clock (`jam::VirtualDevice`, the chain is its `jam::AudioIODeviceCallback`): TTY (`$SHELL`), input lane, decoder (`jam::TerminalProcessor`), row ring (`jam::TerminalBuffer`), record (`jam::Swap`), and the terminal state machine (`jam::Model`, the Model lane) |
-| `Source/ShellIntegration.h/.cpp`, `Source/shell/` | Shell integration: the hook scripts, the shell arguments and the environment of the shell |
+| `Source/EVEProcessor.h/.cpp` | Plugin entry, state serialisation (one `jam::AudioModel` tree with the terminal Model child), MASTER BYPASS parameter, `prepareToPlay` / `releaseResources` told to the terminal chain, `processBlock` audio only, `prepareToPlay` → `terminalProcessor.prepare()` |
+| `Source/EVETerminalProcessor.h/.cpp` | Terminal chain on its own clock (`jam::VirtualDevice`, the chain is its `jam::AudioIODeviceCallback`): TTY (`jam::TerminalUnixTTY`, `jam::TerminalCygwinTTY`, `jam::TerminalWindowsTTY`), input lane, decoder (`jam::TerminalProcessor`), row ring (`jam::TerminalBuffer`), record (`jam::Swap`), and the terminal state machine (`jam::Model`, the Model lane) |
+| `Source/ShellIntegration.h/.cpp`, `Source/shell/` | Shell integration: hook scripts, `Source/shell/eve` (`_eve_cwd`, `eve`), shell arguments, environment, and `getOrCreateCygwinPty` (`CAST_CYGWIN_PTY_HASH` folder unpack via `jam::ZipFile::getOrCreateUncompressed`) |
 | `Source/TerminalMemoryTTY.h/.cpp` | Record and replay of a TTY, for the profile builds |
-| `cygwinPTY/` | Pty helper for MSYS2 and Cygwin shells on Windows, with its own `project-info.md`. Its archive goes to `Source/windows/` |
+| `cygwinPTY/` | Pty helper for MSYS2 and Cygwin shells on Windows, with its own `project-info.md`. `Session::waitShell` tracks the Cygwin PID via `waitpid` across `exec`. `cygwinPtyBundle.cmake` stamps `CAST_CYGWIN_PTY_HASH` and packs the archive to `Source/windows/` |
 | `Source/EVEView.h/.cpp` | Plugin editor: theme, component registry and view construction. `registerButtons` registers the buttons, `registerViewComponents` registers the TextEditor with its event binding (`bindToEvents`). `addFinder` makes the `jam::FinderComponent`, `setFinderMenu` waits for the directory in the index, and `showMenu` shows the component in a `jam::PopupMenu`, a child of the root, at the prompt row. `registerCallbacks` registers the UI scale, open file, markdown, dismiss, zoom in, zoom out, zoom reset, message, history capacity, open, list down, list up and finder callbacks, and `registerTerminalEvents` dispatches the Model row changes. `documentLoader` (`jam::DocumentLoader`) reads and parses a markdown file off the message thread, and `addMarkdown` shows it. EVEView owns the ephemeral components and their styles (`ephemerals`, `ephemeralStyles`) |
 | `../jam/jam_finder/finder/` | Finder (JAM module): `FinderComponent`, a `jam::MatrixComponent` of `SearchPane`, `ListPane` (`DirectoryListComponent`) and `PreviewPane`; `FinderIndex`, the directory index and its jobs. One walk of the directory feeds the fuzzy search and the Finder browse |
 | `Source/generated/` | CAST output: `ProjectInfo.h`, `Identifiers.*`, `Files.*`, `Generated.h`, `PluginMetadata.cpp` (do not edit) |
@@ -66,11 +66,11 @@
 | Library | Index | Status |
 |---------|-------|--------|
 | EVE (project) | `docs/xml/index.xml` | Present. Regenerate: `ninja -C Builds/Debug doxygen`. The target also regenerates the index of JAM |
-| JAM | `~/Documents/Poems/dev/jam/docs/xml/index.xml` | Present |
+| JAM | `../jam/docs/xml/index.xml` | Present |
 
-KANJUT and CIUM are not used by EVE. Their indexes are not listed. `~/Documents/Poems/JUCE/docs/xml/index.xml` is a reference only: no EVE source uses JUCE.
+KANJUT and CIUM are not used by EVE. Their indexes are not listed. `../JUCE/docs/xml/index.xml` is a reference only: no EVE source uses JUCE.
 
-Read the index first, then the compound XML, before any grep. See the `doxygen-protocol` skill.
+Query `ling` first, or read the index and compound XML, before any `saw` search. See the `doxygen-protocol` skill.
 
 ---
 

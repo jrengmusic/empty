@@ -22,7 +22,7 @@ public:
      */
     Session (const Runtime& sessionRuntime, HANDLE sizeHandle, int64_t packedWinsize, int newBufferSize, jam::Strings shellArguments);
 
-    /** @brief Waits for the reader thread to end, then closes the master descriptor. */
+    /** @brief Joins `masterReader`, closes `master`, terminates any remaining `shell` with `SIGKILL`, and joins `shellThread`. */
     ~Session() override;
 
 private:
@@ -52,12 +52,13 @@ private:
     void run();
 
     /**
-     * @brief Opens a pseudo terminal with the start size, and starts the shell on its slave.
+     * @brief Opens a pseudo terminal with the start size, starts the shell on its slave, and spawns `shellThread`.
      *
-     * The call makes the slave the controlling terminal of the shell. It ignores the background-terminal signals,
-     * puts the shell in its own process group, and makes that group the foreground group. It opens a handle that waits for the shell to end.
+     * The call makes the slave the controlling terminal of the shell, ignores background-terminal signals,
+     * places the shell in its own foreground process group, closes the slave descriptor, and starts `shellThread`
+     * to track the Cygwin PID across `exec` via `waitpid`.
      *
-     * @return  `true` when the shell starts.
+     * @return `true` when the shell starts.
      */
     bool openShell();
 
@@ -72,12 +73,11 @@ private:
     int spawnShell (int slave) const;
 
     /**
-     * @brief Opens the stdio server, the size reader and the shell exit source, and arms the exit source.
+     * @brief Opens the stdio server and the size reader.
      *
      * Host input triggers handleAsyncUpdate(). A stdio end hangs up the shell. Size bytes go to the size ring.
-     * The end of the shell calls releaseTerminal().
      *
-     * @return  `true` when all three sources open.
+     * @return `true` when both relays open.
      */
     bool openRelays();
 
@@ -98,9 +98,21 @@ private:
     static constexpr int interruptedCall { 4 };
 
     /**
-     * @brief Runs when the shell exits. Moves the helper into the process group of the shell, then creates a new session.
+     * @brief Waits for the Cygwin PID `shell` to exit across `exec`, clears `shell`, and detaches the controlling terminal.
+     *
+     * Runs on `shellThread` (a Cygwin pthread), so calling `releaseTerminal()` directly avoids
+     * any lifetime race with the message dispatch loop stopping.
      */
-    void releaseTerminal();
+    void waitShell();
+
+    /**
+     * @brief Releases the controlling terminal after the shell exits so master reads reach EOF.
+     *
+     * Moves the helper into @p shellPid's process group and calls `setsid()` to close the controlling terminal.
+     *
+     * @param shellPid  Cygwin PID of the exited shell.
+     */
+    void releaseTerminal (int shellPid) const;
 
     /**
      * @brief Unpacks a window size from its packed form.
@@ -129,7 +141,7 @@ private:
     /** @brief Master descriptor of the pseudo terminal. openShell() sets it. -1 until then. */
     int master { -1 };
     /** @brief Process id of the shell. openShell() sets it. Not positive until then. */
-    int shell { -1 };
+    std::atomic<int> shell { -1 };
     /** @brief Ring of packed window sizes from the size pipe. setWinsize() reads it. */
     jam::ByteFIFO sizes;
     /** @brief Standard streams of the helper. Host input goes to the master, and master output goes to the standard output. */
@@ -138,8 +150,6 @@ private:
     jam::AsyncOutputStream sizeReader;
     /** @brief Handle of the reader thread that the constructor starts. The destructor joins it. */
     void* masterReader { nullptr };
-    /** @brief Handle of the shell process, opened with SYNCHRONIZE access. */
-    std::unique_ptr<void, decltype (&CloseHandle)> shellProcess { nullptr, &CloseHandle };
-    /** @brief Readiness source of the shell process. Its callback releases the terminal. */
-    jam::SerialContext::Source shellExit;
+    /** @brief Handle of the Cygwin pthread running `waitShell()`. `openShell()` starts it and `~Session()` joins it. */
+    void* shellThread { nullptr };
 };
