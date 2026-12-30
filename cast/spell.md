@@ -85,7 +85,9 @@
 | - [list]: @project-info:link option:configuration=Release    | - [list]: @semicolon      | - [list]: @cmake:mac                                 |                      |
 | - [list]: @project-info:compile option:configuration=Debug   | - [list]: @semicolon      | - [list]: @cmake:mac                                 |                      |
 | - [list]: @project-info:compile option:configuration=all     | - [list]: @semicolon      | - [list]: @cmake:win                                 |                      |
+| - [list]: @project-info:compile option:configuration=all     | - [list]: @semicolon      | - [list]: @cmake:win-clang                           |                      |
 | - [list]: @project-info:compile option:configuration=Release | - [list]: @semicolon      | - [list]: @cmake:win                                 |                      |
+| - [list]: @project-info:compile option:configuration=Release | - [list]: @semicolon      | - [list]: @cmake:win-clang                           |                      |
 | - [list]: @project-info:link option:configuration=Release    | - [list]: @semicolon      | - [list]: @cmake:win                                 |                      |
 | - [list]: @project-info:compile option:configuration=Debug   | - [list]: @semicolon      | - [list]: @cmake:win                                 |                      |
 | - [list]: @project-info:modules                              |                           | - [list]: @jam:module                                |                      |

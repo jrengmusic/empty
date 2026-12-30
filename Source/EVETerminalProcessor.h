@@ -1,11 +1,19 @@
+/**
+ * @file EVETerminalProcessor.h
+ * @brief `VirtualDevice`-clocked PTY and VT decoder chain backing EVE's hosted and standalone terminal views.
+ */
 #pragma once
 #include <jam.h>
 #include "generated/Generated.h"
 
 /**
  * @class EVETerminalProcessor
- * @brief Terminal chain of the plugin. It decodes the TTY output into the rows of a `jam::TerminalBuffer` and publishes them through a `jam::Swap`.
+ * @brief Lock-free terminal processing chain bridging a platform `TerminalTTY` to `TerminalBuffer`, `Swap`, and `Model` state.
  *
+ * @code{.cpp}
+ * EVETerminalProcessor terminal { audioProcessor, audioModel };
+ * terminal.prepare();
+ * @endcode
  * `process()` runs the `jam::TerminalProcessor`. The processor decodes the TTY output into the rows of the buffer.
  * `writePendingData()` moves the history rows of the buffer and the image records of the processor into the swap.
  * The view pulls through `terminalGetters`. The getters give the swap, the live slots lane, the tree and the parameters of the Model.
@@ -399,6 +407,7 @@ private:
         terminalModel;///< Terminal Model. Its tree is the `terminal` child of the model state. The events store the terminal state into it, and the flush writes it to the tree.
     const jam::Identifier terminalTag { jam::Identifier::toType (Id::terminal) };///< Identifier of the `terminal` tree, built at construction.
     std::optional<std::reference_wrapper<const std::atomic<int64_t>>> background;   ///< Caches the atomic reference to the `Id::background` parameter from construction for lock-free reads in `process()`.
+    std::optional<std::reference_wrapper<const std::atomic<int64_t>>> syncOutput {}; ///< Cached atomic reference to `Id::syncOutput` checked on `vBlank` before flushing synchronized-output frames.
     jam::TerminalProcessor::Events
         events;///< Event setters that copy the terminal state to the Model lane, keyed by event ID.
     jam::String pendingInput;    ///< Input bytes that wait for room in the input lane.
@@ -423,6 +432,5 @@ private:
     std::unique_ptr<jam::TerminalTTY> tty;///< Pseudo terminal of the shell. It is empty until openTTY() opens a session, and it is empty again when the open fails. It is destroyed with this object, and its destructor closes the session.
     jam::SerialContext::Work ttyResize;///< Work that sets the TTY window size on the device context. prepare() opens it when the TTY opens, and it stays open until this object is destroyed. The private prepare(winsize, historyCapacity) submits it. Its callback reads the winsize row of state.
 
-    //==============================================================================
     JAM_DECLARE_NON_COPYABLE (EVETerminalProcessor)
 };

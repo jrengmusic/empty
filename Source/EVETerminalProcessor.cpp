@@ -3,6 +3,7 @@
 #include "ShellIntegration.h"
 
 static constexpr int virtualBlockSize { 65536 };
+static constexpr int transitRows { 1024 };
 static constexpr int nullTerminatorBytes { 1 };
 static constexpr int gridEventBytes { static_cast<int> (sizeof (int32_t)
                                                         + sizeof (int64_t)) };
@@ -28,6 +29,9 @@ EVETerminalProcessor::EVETerminalProcessor (jam::AudioProcessor& processorToUse,
     const auto* const backgroundParameter { terminalModel.getParameters().getRawValue (terminalTag, Id::background) };
     EXPECT (backgroundParameter != nullptr);
     background.emplace (*backgroundParameter);
+    const auto* const syncOutputParameter { terminalModel.getParameters().getRawValue (terminalTag, Id::syncOutput) };
+    EXPECT (syncOutputParameter != nullptr);
+    syncOutput.emplace (*syncOutputParameter);
     registerEvents();
     registerUserInterfaceGetters();
     registerChainEvents();
@@ -397,7 +401,7 @@ void EVETerminalProcessor::registerChainEvents()
         });
     chainEvents.at (Id::terminalInput).add (Id::vBlank, [this] (const jam::Identifier&)
     {
-        if (not terminalModel.getParameters().load<bool> (terminalTag, Id::syncOutput))
+        if (syncOutput->get().load (std::memory_order_relaxed) == 0)
             triggerAsyncUpdate();
 
 #if JAM_USING_PROFILER
@@ -766,7 +770,7 @@ void EVETerminalProcessor::prepare (jam::TerminalWinsize winsize, int historyCap
             const jam::Profiler::Zone rowsZone { Id::rowsPrepare };
 #endif
             terminalBuffer.prepare (
-                winsize.cols, winsize.rows, blocksPerVblank * virtualBlockSize + winsize.rows);
+                winsize.cols, winsize.rows, blocksPerVblank * transitRows + winsize.rows);
         }
         {
 #if JAM_USING_PROFILER
@@ -795,6 +799,12 @@ void EVETerminalProcessor::process() noexcept
 
         const auto backgroundColour { static_cast<uint32_t> (
             background->get().load (std::memory_order_relaxed)) };
+        const auto triggerDrainIfReady { [this] () noexcept
+        {
+            if (syncOutput->get().load (std::memory_order_relaxed) == 0
+                and (terminalBuffer.getNumReadyRows() > 0 or images.getNumReady() > 0))
+                triggerAsyncUpdate();
+        } };
 
         while (terminalProcessor.process (*tty,
                                           terminalBuffer,
@@ -804,7 +814,10 @@ void EVETerminalProcessor::process() noexcept
                                           backgroundColour,
                                           events))
         {
+            triggerDrainIfReady();
         }
+
+        triggerDrainIfReady();
     }
 }
 

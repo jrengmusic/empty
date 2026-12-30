@@ -418,12 +418,12 @@ layout event only).
    - The record follows the disk-streaming pattern of an audio reader. ARCHITECT: *"follow
      JUCE pattern, API verbatim? within the adherence into our CONTRACT?"*
      The ring of `jam::TerminalBuffer` carries the history rows. The writer
-     drains them and writes each row once to the swap's index and segment
-    files (`jam_document/document/jam_Swap.cpp`). The vblank getter
-     posts the writer to the processor's own serial context, in every host.
-     The getter skips the post while the `syncOutput` row is on. ARCHITECT:
-     *"why vblank must be branched? vblank at all build contract are exactly
-     the same"*.
+     drains them and writes each row once to the swap (`jam_document/document/jam_Swap.cpp`).
+     Both `vBlank` and `EVETerminalProcessor::process()` post the writer to the
+     processor's `SerialContext`, in every host. `EVETerminalProcessor::process()`
+     posts only when history rows or image records wait. Both skip the post while
+     `syncOutput` is on. ARCHITECT: *"why vblank must be branched? vblank at all
+     build contract are exactly the same"*.
    - `[AMENDED 2026-11-10]` One row is one stored line. A wrapped row is its
      own line with the wrapped mark. The writer never writes a stored line
      again, because the reader can read it as soon as the end line includes it.
@@ -449,20 +449,23 @@ layout event only).
        (`jam::RecordRing`). The swap stores two lines for each line
        that it keeps (`storedLinesPerKeptLine`): readers see `capacity` lines,
        and a held read can still cover one more capacity. The index is a ring
-       of `2 × capacity` entries (extent, offset). The ring holds at least
-       `2 × capacity` records of the row bound,
-       `TerminalBuffer::getNumRowBytes()` (`Swap::addLineExtent`,
-       `getNumStoredLines`). The writer drops the oldest line first
-       (`Swap::writeLine`). Measured with an index of `capacity`
-       entries: the held line sat a median of 9,744 lines behind the end line,
-       and the writer moved one 256-line block per view job. ARCHITECT, on
-       the stages beyond EVE: *"we never choke them, we also never let them
-       starve. no yield, no wait"*.
-     - A resize that raises the row bound adds one extent. The extent holds at
-       least the records that the ring already has, so the number of extents
-       grows with the logarithm of the bound (`Swap::addLineExtent`).
-       No stored line moves. The row ring keeps its ready history rows through
-       a resize (`TerminalBuffer::prepare`). Thus history survives SIGWINCH.
+       of `2 × capacity` entries (extent, offset). The line ring starts at
+       `firstLineExtentBytes` (`16 MiB`, clamped by `2 × capacity` and raised
+       to `linesPerBlock × TerminalBuffer::getNumRowBytes()` when larger). When
+       `writeFromRows` or `setStoredLine` needs more free records, `Swap::addLineExtent`
+       adds an extent that at least doubles the ring bytes up to `2 × capacity`
+       records of `TerminalBuffer::getNumRowBytes()` (`getNumStoredLines`).
+       The writer drops the oldest line first (`Swap::setStoredLine`). Measured
+       with an index of `capacity` entries: the held line sat a median of 9,744
+       lines behind the end line, and the writer moved one 256-line block per
+       view job. ARCHITECT, on the stages beyond EVE: *"we never choke them,
+       we also never let them starve. no yield, no wait"*.
+     - A resize that raises the row bound keeps existing extents until a write
+       needs more room (`Swap::addLineExtent`). Each new extent at least
+       doubles the ring bytes up to `2 × capacity` records of the new bound.
+       Extent count grows logarithmically. No stored line moves. The row ring
+       keeps its ready history rows through a resize (`TerminalBuffer::prepare`).
+       Thus history survives SIGWINCH.
      - A capacity change makes a new index and a new line ring, and empties the
        history (`Swap::setCapacity`).
      - Each live slot records the extent that holds its frame
@@ -1022,7 +1025,7 @@ The content SSOT is the terminal wire bytes. `AnsiDocument` parses them into a
   `[AMENDED 2026-11-19]` This item supersedes the record item above. The swap
   writes each history row once, as a record of the line ring in the one swap
   file, with one index entry (`Swap::writeLine`). The live frame goes
-  to the two slots of the live extent through a FIFO
+  to the three slots of the live extent through a FIFO
   (`Swap::setLiveLines`). `jam::History` reads each line in
   place through `Swap::setLineData`. `prepare` keeps the live
   extent when the slot size does not grow, and drops a ready slot

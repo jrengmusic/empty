@@ -103,9 +103,19 @@ elseif(WIN32)
     set(CAST_COMPILE_FLAGS
 :::[list]:::
     )
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        list(APPEND CAST_COMPILE_FLAGS
+:::[list]:::
+        )
+    endif()
     set(CAST_RELEASE_COMPILE_FLAGS
 :::[list]:::
     )
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        list(APPEND CAST_RELEASE_COMPILE_FLAGS
+:::[list]:::
+        )
+    endif()
     set(CAST_RELEASE_LINK_FLAGS
 :::[list]:::
     )
@@ -488,6 +498,10 @@ message(STATUS "━━━━━━━━━━━━━━━━━━━━━�
 
 ```win
 :::win:::
+```
+
+```win-clang
+:::winClang:::
 ```
 
 ```format-directory

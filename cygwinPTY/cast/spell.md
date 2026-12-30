@@ -15,14 +15,14 @@
 
 ## headers
 
-+---------------+-----------------------------------------------------------------+-------------------------------------------+
-| file          | brief                                                           | description                               |
-+===============+=================================================================+===========================================+
-| ProjectInfo.h | ```                                                             | Product name and version.                 |
-|               | @file ProjectInfo.h                                             |                                           |
-|               | @brief Project metadata — the ProjectInfo namespace, generated. |                                           |
-|               | ```                                                             |                                           |
-+---------------+-----------------------------------------------------------------+-------------------------------------------+
++---------------+-----------------------------------------------------------------+---------------------------+
+| file          | brief                                                           | description               |
++===============+=================================================================+===========================+
+| ProjectInfo.h | ```                                                             | Product name and version. |
+|               | @file ProjectInfo.h                                             |                           |
+|               | @brief Project metadata — the ProjectInfo namespace, generated. |                           |
+|               | ```                                                             |                           |
++---------------+-----------------------------------------------------------------+---------------------------+
 
 ## output
 
@@ -35,10 +35,11 @@
 | - [list]: @project-info:compile option:configuration=all     | - [list]: @semicolon | - [list]: @cmake:msvc                     |              |
 | - [list]: @project-info:compile option:configuration=Release | - [list]: @semicolon | - [list]: @cmake:msvc                     |              |
 | - [list]: @project-info:compile option:configuration=Debug   | - [list]: @semicolon | - [list]: @cmake:msvc                     |              |
+| - [list]: @project-info:link option                          | - [list]: @semicolon | - [list]: @cmake:msvc                     |              |
 | - [list]: @project-info:compile option:configuration=all     | - [list]: @semicolon | - [list]: @cmake:clang                    |              |
 | - [list]: @project-info:compile option:configuration=Release | - [list]: @semicolon | - [list]: @cmake:clang                    |              |
 | - [list]: @project-info:compile option:configuration=Debug   | - [list]: @semicolon | - [list]: @cmake:clang                    |              |
-| - [list]: @project-info:link option                          | - [list]: @semicolon | - [list]: @cmake:value                    |              |
+| - [list]: @project-info:link option                          | - [list]: @semicolon | - [list]: @cmake:clang                    |              |
 | - [list]: @project-info:modules                              |                      | - [list]: @jam:module                     |              |
 | - [list]: @project-info:modules                              |                      | - [list]: @jam:module-link                |              |
 | - [list]: @project-info:source glob                          |                      | - [list]: @cmake:glob-pattern             |              |
@@ -54,7 +55,7 @@
 |                                                              |                      | - target: ${PROJECT_NAME}                 |              |
 | - [list]: @project-info:modules                              |                      | - [list]: @cmake:link                     |              |
 +--------------------------------------------------------------+----------------------+-------------------------------------------+--------------+
-| > - [list]: @project-info:project info                         |                      | @code:namespace                           | @ProjectInfo |
+| > - [list]: @project-info:project info                       |                      | @code:namespace                           | @ProjectInfo |
 |                                                              |                      | - macro: #pragma once                     |              |
 |                                                              |                      | - name: ProjectInfo                       |              |
 |                                                              |                      | - [description]: @headers:brief           |              |

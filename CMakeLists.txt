@@ -116,11 +116,20 @@ if(APPLE)
     )
 elseif(WIN32)
     set(CAST_COMPILE_FLAGS
--Wno-shadow;-Wno-unused-parameter;-Wno-float-equal;-Wno-sign-conversion;-Wno-switch-enum;-Wno-implicit-float-conversion;/wd4005;/wd4804
+/wd4005;/wd4804
     )
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        list(APPEND CAST_COMPILE_FLAGS
+-Wno-shadow;-Wno-unused-parameter;-Wno-float-equal;-Wno-sign-conversion;-Wno-switch-enum;-Wno-implicit-float-conversion
+        )
+    endif()
     set(CAST_RELEASE_COMPILE_FLAGS
-/clang:-O3
     )
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        list(APPEND CAST_RELEASE_COMPILE_FLAGS
+/clang:-O3
+        )
+    endif()
     set(CAST_RELEASE_LINK_FLAGS
 /OPT:REF;/OPT:ICF
     )
@@ -976,7 +985,7 @@ jam_link_module_libraries(jam_audio_devices          "CoreAudio, CoreMIDI, Audio
 jam_link_module_libraries(jam_audio_processors       "AudioToolbox, CoreFoundation, Cocoa"                           "user32"                                                                                   "dl"     "../sdk/CLAP ../sdk/VST2 ../sdk/VST3")
 jam_link_module_libraries(jam_audio_utils            "CoreAudioKit, DiscRecording"                                   "ole32 oleaut32"                                                                           ""       "")
 jam_link_module_libraries(jam_core                   "CoreFoundation, CoreServices, IOKit, Security"                 "advapi32 shell32 ole32 version ws2_32 iphlpapi user32 dbghelp"                            ""       "")
-jam_link_module_libraries(jam_cryptography           "Security"                                                      "bcrypt"                                                                                   ""       "")
+jam_link_module_libraries(jam_cryptography           ""                                                              "bcrypt"                                                                                   ""       "")
 jam_link_module_libraries(jam_data_structures        ""                                                              ""                                                                                         ""       "")
 jam_link_module_libraries(jam_debug                  ""                                                              ""                                                                                         ""       "")
 jam_link_module_libraries(jam_document               ""                                                              ""                                                                                         ""       "")
@@ -998,7 +1007,7 @@ jam_link_module_libraries(jam_plugin_client          "AudioToolbox, CoreAudio, C
 jam_link_module_libraries(jam_profiler               ""                                                              ""                                                                                         ""       "")
 jam_link_module_libraries(jam_style                  ""                                                              ""                                                                                         ""       ".")
 jam_link_module_libraries(jam_syntax_tree            ""                                                              ""                                                                                         ""       "")
-jam_link_module_libraries(jam_terminal               ""                                                              ""                                                                                         ""       "")
+jam_link_module_libraries(jam_terminal               ""                                                              "kernel32"                                                                                 ""       "")
 jam_link_module_libraries(jam_tui                    ""                                                              ""                                                                                         ""       "")
 jam_link_module_libraries(jam_vulkan                 "Cocoa QuartzCore Metal IOSurface"                              "d3d11 dxgi dcomp"                                                                         "vulkan" "")
 jam_link_module_libraries(jam_web                    ""                                                              ""                                                                                         ""       ".")
@@ -1007,7 +1016,6 @@ jam_link_module_libraries(jam_audio_formats          "AudioToolbox, CoreFoundati
 jam_link_module_libraries(jam_box2d                  ""                                                              ""                                                                                         ""       "")
 jam_link_module_libraries(jam_gui_extra              "Cocoa, UserNotifications"                                      "shell32 ole32"                                                                            ""       "")
 jam_link_module_libraries(jam_http                   "Foundation"                                                    "winhttp"                                                                                  ""       "")
-jam_link_module_libraries(jam_json_filter            ""                                                              ""                                                                                         ""       "")
 jam_link_module_libraries(jam_midi_ci                ""                                                              ""                                                                                         ""       "")
 jam_link_module_libraries(jam_osc                    ""                                                              ""                                                                                         ""       "")
 jam_link_module_libraries(jam_oversampling           ""                                                              ""                                                                                         ""       "")

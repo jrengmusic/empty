@@ -51,6 +51,9 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     set(CAST_DEBUG_COMPILE_FLAGS
 :::[list]:::
     )
+    set(CAST_RELEASE_LINK_FLAGS
+:::[list]:::
+    )
 else()
     set(CAST_COMPILE_FLAGS
 :::[list]:::
@@ -61,11 +64,10 @@ else()
     set(CAST_DEBUG_COMPILE_FLAGS
 :::[list]:::
     )
-endif()
-
-set(CAST_RELEASE_LINK_FLAGS
+    set(CAST_RELEASE_LINK_FLAGS
 :::[list]:::
-)
+    )
+endif()
 
 set(CAST_MODULE_PATH ":::modulePath:::")
 
