@@ -18,7 +18,7 @@
 
 ## Current State
 
-**Last Sprint:** see the top entry of `carol/SPRINT-LOG.md`. Plans and status: `PLAN-finder-0-tracker.md` (index, canon rulings, carried checks), `PLAN-finder-2-preview.md`, `PLAN-Grand-Scheme.md`, `PLAN-peer-keyboard-focus.md` (Windows test: `DEBT-20261105T000000`), `PLAN-terminal-prefix-keys.md` (runtime test open) and `PLAN-eve-juce-free.md` (Step 46 open).
+**Last Sprint:** see the top entry of `carol/SPRINT-LOG.md`. Active documents: `PLAN-Grand-Scheme.md` (founding architecture RFC, Phases 1–3 complete), `RFC-msys2-native-prompt-conpty-echo.md` (Windows ConPTY echo/lag RFC), and `PLAN-empty-native-terminal.md` (Phase 4 rename to `empty` and native shell UX parity). Completed plans are deleted.
 
 **Active ODE:** None.
 
