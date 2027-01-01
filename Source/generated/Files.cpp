@@ -23,11 +23,11 @@ namespace files
 
 /** @brief Product layout file names. */
 
-    const jam::Identifier viewLayout                { "default-eve.md" };
+    const jam::Identifier viewLayout                { "default-empty.md" };
     const jam::Identifier settingsLayout            { "SettingsLayout.html" };
     const jam::Identifier parametersLayout          { "parameters.md" };
     const jam::Identifier markdownSettingsDirectory { JAM_STRINGIFY (CAST_CONFIG_DIRECTORY) };
-    const jam::Identifier markdownSettingsFileName  { "eve/display.md" };
+    const jam::Identifier markdownSettingsFileName  { "empty/display.md" };
     const jam::Identifier upNormal                  { "up_normal.svg" };
     const jam::Identifier upOver                    { "up_over.svg" };
     const jam::Identifier upDown                    { "up_down.svg" };
@@ -39,7 +39,7 @@ namespace files
     const jam::Identifier zshIntegration            { "zsh_integration.zsh" };
     const jam::Identifier bashIntegration           { "bash_integration.bash" };
     const jam::Identifier powershellIntegration     { "powershell_integration.ps1" };
-    const jam::Identifier shellCommand              { "eve" };
+    const jam::Identifier shellCommand              { "em" };
     const jam::Identifier archiveExtension          { "zip" };
 
 /**______________________________END OF NAMESPACE______________________________*/

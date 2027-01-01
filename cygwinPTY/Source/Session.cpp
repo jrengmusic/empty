@@ -19,16 +19,14 @@ Session::~Session()
 {
     static constexpr int killSignal { 9 };
 
-    runtime.pthreadJoin (masterReader, nullptr);
-
-    if (master >= 0)
-        runtime.close (master);
+    if (masterReader != nullptr)
+        runtime.pthreadJoin (masterReader, nullptr);
 
     if (const auto pid { shell.load (std::memory_order_acquire) }; pid > 0)
         runtime.kill (pid, killSignal);
 
-    if (shellThread != nullptr)
-        runtime.pthreadJoin (shellThread, nullptr);
+    if (master >= 0)
+        runtime.close (master);
 }
 
 void Session::handleAsyncUpdate()
@@ -49,11 +47,27 @@ void Session::handleAsyncUpdate()
     setWinsize();
 }
 
+void Session::configureSpawnedShell (int slave, int spawned)
+{
+    static constexpr std::array<int, 3> ignoredTerminalSignals { hangupSignal, backgroundReadSignal, backgroundWriteSignal };
+    static constexpr uintptr_t ignoreAction { 1 };
+
+    shell.store (spawned, std::memory_order_release);
+
+    for (const auto ignoredSignal : ignoredTerminalSignals)
+        runtime.signal (ignoredSignal, reinterpret_cast<void (*) (int)> (ignoreAction));
+
+    runtime.setpgid (spawned, spawned);
+    runtime.tcsetpgrp (slave, spawned);
+    shellProcessId = static_cast<DWORD> (runtime.cygwinInternal (getWindowsProcessId, spawned));
+
+    if (shellProcessId != 0)
+        shellProcess.reset (OpenProcess (SYNCHRONIZE, FALSE, shellProcessId));
+}
+
 bool Session::openShell()
 {
     static constexpr int setControllingTerminal { 0x540e };
-    static constexpr std::array<int, 2> backgroundTerminalSignals { 21, 22 };
-    static constexpr uintptr_t ignoreAction { 1 };
 
     int slave { -1 };
     int spawned { -1 };
@@ -61,35 +75,18 @@ bool Session::openShell()
 
     if (ptyResult == 0)
     {
-        const auto cttyResult { runtime.ioctl (slave, setControllingTerminal, 0) };
+        runtime.fcntl (master, setDescriptorFlags, closeOnExec);
+        runtime.fcntl (slave, setDescriptorFlags, closeOnExec);
 
-        if (cttyResult == 0)
+        if (runtime.ioctl (slave, setControllingTerminal, 0) == 0)
         {
             spawned = spawnShell (slave);
 
             if (spawned > 0)
-            {
-                shell.store (spawned, std::memory_order_release);
-
-                for (const auto backgroundSignal : backgroundTerminalSignals)
-                    runtime.signal (backgroundSignal, reinterpret_cast<void (*) (int)> (ignoreAction));
-
-                runtime.setpgid (spawned, spawned);
-                runtime.tcsetpgrp (slave, spawned);
-            }
+                configureSpawnedShell (slave, spawned);
         }
 
         runtime.close (slave);
-
-        if (spawned > 0)
-        {
-            [[maybe_unused]] const auto isCreated { runtime.pthreadCreate (&shellThread, nullptr, [] (void* session) -> void*
-            {
-                static_cast<Session*> (session)->waitShell();
-                return nullptr;
-            }, this) == 0 };
-            EXPECT (isCreated);
-        }
     }
 
     return spawned > 0;
@@ -123,6 +120,10 @@ int Session::spawnShell (int slave) const
     for (int fd { 0 }; fd < static_cast<int> (savedFds.size()); ++fd)
     {
         savedFds.at (fd) = runtime.dup (fd);
+
+        if (savedFds.at (fd) >= 0)
+            runtime.fcntl (savedFds.at (fd), setDescriptorFlags, closeOnExec);
+
         runtime.dup2 (slave, fd);
     }
 
@@ -175,31 +176,77 @@ bool Session::openRelays()
     const auto isStdioOpen { stdio.open (nullptr, bufferSize, maximumPeriodMilliseconds) };
     const auto isSizeReaderOpen { sizeReader.open (sizePipe.get(), nullptr, bufferSize, maximumPeriodMilliseconds) };
 
+    if (shellProcess != nullptr)
+    {
+        const auto isShellExitOpen { openShellExit (shellProcess.get()) };
+        return isStdioOpen and isSizeReaderOpen and isShellExitOpen;
+    }
+
+    jam::MessageManager::callAsync ([this]
+    {
+        releaseTerminal();
+    });
+
     return isStdioOpen and isSizeReaderOpen;
 }
 
-void Session::waitShell()
+bool Session::openShellExit (HANDLE processHandle)
 {
-    const auto shellPid { shell.load (std::memory_order_acquire) };
-    int status { 0 };
-    int reaped { -1 };
-
-    do
+    shellExit.onReady = [this] (int)
     {
-        reaped = runtime.waitpid (shellPid, &status, 0);
-    }
-    while (reaped < 0 and *runtime.errorNumber() == interruptedCall);
+        jam::MessageManager::callAsync ([this]
+        {
+            handleShellExit();
+        });
+    };
 
-    shell.store (-1, std::memory_order_release);
-    releaseTerminal (shellPid);
+    const auto isOpen { shellExit.open (nullptr, processHandle) };
+
+    if (isOpen)
+        shellExit.arm();
+
+    return isOpen;
 }
 
-void Session::releaseTerminal (int shellPid) const
+void Session::handleShellExit()
 {
-    [[maybe_unused]] const auto pgidResult { runtime.setpgid (0, shellPid) };
-    EXPECT (pgidResult == 0);
-    [[maybe_unused]] const auto sidResult { runtime.setsid() };
-    EXPECT (sidResult >= 0);
+    shellExit.close();
+    shellProcess.reset();
+    const auto currentShell { shell.load (std::memory_order_acquire) };
+
+    if (currentShell > 0)
+    {
+        bool isWatched { false };
+        const auto nextProcessId { static_cast<DWORD> (runtime.cygwinInternal (getWindowsProcessId, currentShell)) };
+
+        if (nextProcessId != 0 and nextProcessId != shellProcessId)
+        {
+            std::unique_ptr<void, decltype (&CloseHandle)> nextProcess { OpenProcess (SYNCHRONIZE, FALSE, nextProcessId), &CloseHandle };
+
+            if (nextProcess != nullptr and openShellExit (nextProcess.get()))
+            {
+                shellProcessId = nextProcessId;
+                shellProcess = std::move (nextProcess);
+                isWatched = true;
+            }
+        }
+
+        if (not isWatched)
+            releaseTerminal();
+    }
+}
+
+void Session::releaseTerminal()
+{
+    const auto currentShell { shell.exchange (-1, std::memory_order_acq_rel) };
+
+    if (currentShell > 0)
+    {
+        [[maybe_unused]] const auto pgidResult { runtime.setpgid (0, currentShell) };
+        [[maybe_unused]] const auto sidResult { runtime.setsid() };
+        int status { 0 };
+        runtime.waitpid (currentShell, &status, noHang);
+    }
 }
 
 Winsize Session::getWinsize (int64_t packed)
@@ -235,6 +282,25 @@ void Session::setWinsize()
     });
 }
 
+int Session::readMasterPipe (const Runtime& runtime, int master, HANDLE masterPipe, char* data, int maxBytes)
+{
+    int numRead { 0 };
+    int64_t result { 0 };
+
+    do
+    {
+        result = runtime.read (master, data + numRead, static_cast<size_t> (maxBytes - numRead));
+        numRead += static_cast<int> (jam::Utilities::findMaximum (int64_t { 0 }, result));
+
+        if (result > 0 and numRead < maxBytes)
+            numRead += jam::Utilities::findMaximum (0, jam::ByteFIFO::read (masterPipe, data + numRead, maxBytes - numRead));
+    }
+    while (result > 0 and numRead < maxBytes);
+
+    const auto isDrained { result < 0 and *runtime.errorNumber() == wouldBlock };
+    return numRead > 0 ? numRead : (isDrained ? 0 : -1);
+}
+
 void Session::run()
 {
     static constexpr int setNonBlocking { static_cast<int> (0x8004667eu) };
@@ -256,21 +322,7 @@ void Session::run()
 
         const auto readMaster = [this, masterPipe] (char* data, int maxBytes)
         {
-            int numRead { 0 };
-            int64_t result { 0 };
-
-            do
-            {
-                result = runtime.read (master, data + numRead, static_cast<size_t> (maxBytes - numRead));
-                numRead += static_cast<int> (jam::Utilities::findMaximum (int64_t { 0 }, result));
-
-                if (result > 0 and numRead < maxBytes)
-                    numRead += jam::Utilities::findMaximum (0, jam::ByteFIFO::read (masterPipe, data + numRead, maxBytes - numRead));
-            }
-            while (result > 0 and numRead < maxBytes);
-
-            const auto isDrained { result < 0 and *runtime.errorNumber() == wouldBlock };
-            return numRead > 0 ? numRead : (isDrained ? 0 : -1);
+            return readMasterPipe (runtime, master, masterPipe, data, maxBytes);
         };
 
         Pollfd readiness { master, dataToRead, 0 };

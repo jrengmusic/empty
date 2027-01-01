@@ -1,10 +1,18 @@
 #include "ShellIntegration.h"
 
 static constexpr std::string_view zshDirectory { "zsh" };
+static constexpr std::string_view zshShell { "zsh" };
 static constexpr std::string_view bashShell { "bash" };
 static constexpr std::string_view powershellShell { "powershell" };
 static constexpr std::string_view pwshShell { "pwsh" };
+static constexpr std::string_view cmdShell { "cmd" };
 static constexpr std::string_view powershellEscapedQuote { "''" };
+static constexpr std::string_view fileSchemePrefix { "file://" };
+
+bool ShellIntegration::isFileUri (std::string_view uri) noexcept
+{
+    return uri.size() >= fileSchemePrefix.size() and uri.substr (0, fileSchemePrefix.size()).compare (fileSchemePrefix) == 0;
+}
 
 bool ShellIntegration::isShellIntegrated()
 {
@@ -16,14 +24,19 @@ bool ShellIntegration::isShellIntegrated()
 jam::File ShellIntegration::getStartDirectory()
 {
     static constexpr char homePrefix { '~' };
+    static constexpr char forwardSlash { '/' };
+    static constexpr char backslash { '\\' };
     static constexpr std::string_view pathSeparators { "/\\" };
 
     const auto homeDirectory { jam::File::getUserHomeDirectory() };
     const auto startDirectory { jam::ParameterManager::getInstance()->getDefaultValueForSettings (jam::String::toTag (Id::startDirectory), homeDirectory.getFullPathName()) };
+    const std::string_view startView { startDirectory };
+    const bool isHomeOnly { startView.size() == 1 and startView.front() == homePrefix };
+    const bool isHomeChild { startView.size() > 1 and startView.front() == homePrefix and (startView.at (1) == forwardSlash or startView.at (1) == backslash) };
 
-    if (startDirectory.startsWith (homePrefix))
+    if (isHomeOnly or isHomeChild)
     {
-        const auto trimmed { std::string_view { startDirectory }.substr (1) };
+        const auto trimmed { startView.substr (1) };
         const auto firstNonSep { trimmed.find_first_not_of (pathSeparators) };
         return homeDirectory.getChildFile (firstNonSep == std::string_view::npos ? std::string_view {} : trimmed.substr (firstNonSep));
     }
@@ -33,7 +46,7 @@ jam::File ShellIntegration::getStartDirectory()
 
 void ShellIntegration::addShellScripts (const jam::File& directory)
 {
-    static constexpr std::string_view zshIntegrationFile { "eve-integration" };
+    static constexpr std::string_view zshIntegrationFile { "empty-integration" };
     static constexpr std::string_view zshEnvironmentFile { ".zshenv" };
 
     directory.createDirectory();
@@ -92,47 +105,69 @@ jam::String ShellIntegration::getShellKey (std::string_view shell)
     return jam::File::createFileWithoutCheckingPath (shell).getFileNameWithoutExtension();
 }
 
-jam::HashMap<jam::String, jam::String> ShellIntegration::getShellEnvironment (std::string_view shell, const jam::File& directory)
+static const auto& getShellEnvironments()
 {
+    static constexpr std::string_view zdotdirVariable { "ZDOTDIR" };
+    static constexpr std::string_view origZdotdirVariable { "EMPTY_ORIG_ZDOTDIR" };
+    static constexpr std::string_view envVariable { "ENV" };
+    static constexpr std::string_view bashInjectVariable { "EMPTY_BASH_INJECT" };
+    static constexpr std::string_view bashUnexportHistfileVariable { "EMPTY_BASH_UNEXPORT_HISTFILE" };
+    static constexpr std::string_view promptVariable { "PROMPT" };
+    static constexpr std::string_view cmdPromptValue { "$E]7;file:///$P$E\\$E]133;A$E\\$P$G$E]133;B$E\\" };
     static constexpr std::string_view enabledValue { "1" };
 
-    static const auto shellEnvironments ([] {
-        static constexpr std::string_view zshShell { "zsh" };
-        static constexpr std::string_view zdotdirVariable { "ZDOTDIR" };
+    static const auto shellEnvironments ([]
+    {
+        jam::Function::Map<jam::String, jam::Function::pointerCapacity, jam::HashMap<jam::String, jam::String> (const jam::File&)> map;
 
-        jam::Function::Map<jam::String, jam::Function::pointerCapacity, jam::HashMap<jam::String, jam::String> (const jam::File&)> shellEnvironments;
-
-        shellEnvironments.add (jam::String { zshShell },
+        map.add (jam::String { zshShell },
             [] (const jam::String&, const jam::File& directory)
             {
                 jam::HashMap<jam::String, jam::String> environment;
                 const auto parentZdotdir { jam::SystemStats::getEnvironmentVariable (zdotdirVariable) };
 
                 if (parentZdotdir.isNotEmpty())
-                    environment.set ("EVE_ORIG_ZDOTDIR", parentZdotdir);
+                    environment.set (jam::String { origZdotdirVariable }, parentZdotdir);
 
                 environment.set (jam::String { zdotdirVariable }, directory.getChildFile (zshDirectory).getFullPathName());
                 return environment;
             });
-        shellEnvironments.add (jam::String { bashShell },
+        map.add (jam::String { bashShell },
             [] (const jam::String&, const jam::File& directory)
             {
                 jam::HashMap<jam::String, jam::String> environment;
 
-                environment.set ("ENV", directory.getChildFile (files::bashIntegration.toString()).getFullPathName());
-                environment.set ("EVE_BASH_INJECT", jam::String { enabledValue });
-                environment.set ("EVE_BASH_UNEXPORT_HISTFILE", jam::String { enabledValue });
+                environment.set (jam::String { envVariable }, directory.getChildFile (files::bashIntegration.toString()).getFullPathName());
+                environment.set (jam::String { bashInjectVariable }, jam::String { enabledValue });
+                environment.set (jam::String { bashUnexportHistfileVariable }, jam::String { enabledValue });
                 return environment;
             });
-        return shellEnvironments;
+        map.add (jam::String { cmdShell },
+            [] (const jam::String&, const jam::File&)
+            {
+                jam::HashMap<jam::String, jam::String> environment;
+
+                environment.set (jam::String { promptVariable }, jam::String { cmdPromptValue });
+                return environment;
+            });
+        return map;
     }());
+
+    return shellEnvironments;
+}
+
+jam::HashMap<jam::String, jam::String> ShellIntegration::getShellEnvironment (std::string_view shell, const jam::File& directory)
+{
+    static constexpr std::string_view enabledValue { "1" };
+    static constexpr std::string_view chereInvokingVariable { "CHERE_INVOKING" };
 
     if (isShellIntegrated())
     {
+        const auto& shellEnvironments { getShellEnvironments() };
         const auto key { getShellKey (shell) };
         auto environment (shellEnvironments.contains (key) ? shellEnvironments.get (key, directory) : jam::HashMap<jam::String, jam::String> {});
 
-        environment.set ("CHERE_INVOKING", jam::String { enabledValue });
+        environment.set (jam::String { chereInvokingVariable }, jam::String { enabledValue });
         return environment;
     }
 
@@ -168,6 +203,8 @@ void ShellIntegration::appendPath (jam::String& output, std::string_view shell, 
 {
     static constexpr std::string_view posixEscapedQuote { "'\\''" };
 
+    static constexpr std::string_view cmdEscapedQuote { "\"\"" };
+
     static const auto quotedPaths ([] {
         jam::Function::Map<jam::String, jam::Function::pointerCapacity, void (jam::String&, std::string_view)> quotedPaths;
         const auto appendPowershellPath { [] (const jam::String&, jam::String& output, std::string_view path)
@@ -177,6 +214,11 @@ void ShellIntegration::appendPath (jam::String& output, std::string_view shell, 
 
         quotedPaths.add (jam::String { powershellShell }, appendPowershellPath);
         quotedPaths.add (jam::String { pwshShell }, appendPowershellPath);
+        quotedPaths.add (jam::String { cmdShell },
+            [] (const jam::String&, jam::String& output, std::string_view path)
+            {
+                jam::String::appendQuoted (output, path, static_cast<char> (Chars::doubleQuote), cmdEscapedQuote);
+            });
         return quotedPaths;
     }());
 
@@ -184,6 +226,105 @@ void ShellIntegration::appendPath (jam::String& output, std::string_view shell, 
 
     if (quotedPaths.contains (key)) quotedPaths.get (key, output, path);
     else jam::String::appendQuoted (output, path, static_cast<char> (Chars::singleQuote), posixEscapedQuote);
+}
+
+jam::File ShellIntegration::getLocalFile (std::string_view urlText)
+{
+    static constexpr std::string_view fileTripleSlash { "file:///" };
+
+    if (urlText.size() >= fileTripleSlash.size()
+        and urlText.substr (0, fileTripleSlash.size()).compare (fileTripleSlash) == 0
+        and urlText.find (static_cast<char> (Chars::backslash)) != std::string_view::npos)
+    {
+        return jam::File { urlText.substr (fileTripleSlash.size()) };
+    }
+
+    return jam::URL { urlText }.getLocalFile();
+}
+
+bool ShellIntegration::hasSilentDirectorySwitch (std::string_view shell, std::string_view command)
+{
+    if (isShellIntegrated() and jam::Identifier { command } == Id::cd)
+    {
+        static const jam::Strings silentSwitchShells { zshShell, bashShell };
+        const auto key { getShellKey (shell) };
+        return silentSwitchShells.contains (key);
+    }
+
+    return false;
+}
+
+static const auto& getDirectoryFlags()
+{
+    static constexpr std::string_view cmdDriveFlag { " /d" };
+
+    static const auto directoryFlags ([]
+    {
+        jam::Function::Map<jam::String, jam::Function::pointerCapacity, void (jam::String&, std::string_view)> map;
+
+        map.add (jam::String { cmdShell },
+            [] (const jam::String&, jam::String& output, std::string_view command)
+            {
+                if (jam::Identifier { command } == Id::cd)
+                    output += cmdDriveFlag;
+            });
+        return map;
+    }());
+
+    return directoryFlags;
+}
+
+void ShellIntegration::appendDirectoryCommand (jam::String& output, std::string_view shell, std::string_view command, std::string_view path, bool clearLine)
+{
+    static constexpr std::string_view silentDirectoryPrefix { "\x1b[2000~" };
+    static constexpr char bellCharacter { '\a' };
+
+    if (hasSilentDirectorySwitch (shell, command))
+    {
+        EXPECT (not hasControlByte (path));
+        output += silentDirectoryPrefix;
+        output += path;
+        jam::String::appendByte (output, bellCharacter);
+    }
+    else
+    {
+        if (clearLine)
+            output += getClearLineBytes (shell);
+
+        output += command;
+        const auto& directoryFlags { getDirectoryFlags() };
+        const auto key { getShellKey (shell) };
+
+        if (directoryFlags.contains (key))
+            directoryFlags.get (key, output, command);
+
+        jam::Codec::Utf8::appendEncoded (output, Chars::space);
+        appendPath (output, shell, path);
+        jam::Codec::Utf8::appendEncoded (output, Chars::carriageReturn);
+    }
+}
+
+std::string_view ShellIntegration::getClearLineBytes (std::string_view shell)
+{
+    static constexpr std::string_view windowsClearLine { "\x1b" };
+    static constexpr std::string_view posixClearLine { "\x05\x15" };
+
+    static const auto clearSequences ([] {
+        jam::Function::Map<jam::String, jam::Function::pointerCapacity, std::string_view()> map;
+        const auto getWindowsClear { [] (const jam::String&) -> std::string_view { return windowsClearLine; } };
+
+        map.add (jam::String { powershellShell }, getWindowsClear);
+        map.add (jam::String { pwshShell }, getWindowsClear);
+        map.add (jam::String { cmdShell }, getWindowsClear);
+        return map;
+    }());
+
+    const auto key { getShellKey (shell) };
+
+    if (clearSequences.contains (key))
+        return clearSequences.get (key);
+
+    return posixClearLine;
 }
 
 bool ShellIntegration::hasControlByte (std::string_view path)

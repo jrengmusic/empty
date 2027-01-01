@@ -14,9 +14,9 @@
 
 ## DEBT-20261105T000000
 
-**Observation:** PLAN-1 adds Windows WIC decoders (`jam_ImageLoader_windows.cpp`) with `jam::ScopedComInitialiser` on a pool thread. It also adds MSYS2 `/c/Users/x` path conversion, `eve` on `PATH` in MSYS2 zsh, and `powershell_integration.ps1`.
-**Divergence:** ARCHITECT: "and also implement for windows. runtime test still need to be tested when i get to windows. add to DEBT." Windows builds now succeed and MSYS2 zsh runs, but WIC `eve preview` and Windows keyboard focus checks remain unverified.
-**Expectation:** On Windows, run `fzf --preview 'eve preview {}'` with PNG, JPEG, and GIF in MSYS2 zsh and PowerShell. Confirm images display in the preview box and text files show none. Confirm keyboard focus: `ctrl+f` typing without a click, `escape` back to terminal, app switch and return, combo box menu, and settings sheet.
+**Observation:** PLAN-1 adds Windows WIC decoders (`jam_ImageLoader_windows.cpp`) with `jam::ScopedComInitialiser` on a pool thread. It also adds MSYS2 `/c/Users/x` path conversion, `em` on `PATH` in MSYS2 zsh, and `powershell_integration.ps1`.
+**Divergence:** ARCHITECT: "and also implement for windows. runtime test still need to be tested when i get to windows. add to DEBT." Windows builds now succeed and MSYS2 zsh runs, but WIC `em preview` and Windows keyboard focus checks remain unverified.
+**Expectation:** On Windows, run `fzf --preview 'em preview {}'` with PNG, JPEG, and GIF in MSYS2 zsh and PowerShell. Confirm images display in the preview box and text files show none. Confirm keyboard focus: `ctrl+f` typing without a click, `escape` back to terminal, app switch and return, combo box menu, and settings sheet.
 
 ---
 

@@ -15,6 +15,7 @@ Runtime::Runtime (const jam::File& file)
 
     openpty = library.getFunction<std::remove_pointer_t<decltype (openpty)>> ("openpty");
     ioctl = library.getFunction<std::remove_pointer_t<decltype (ioctl)>> ("ioctl");
+    fcntl = library.getFunction<std::remove_pointer_t<decltype (fcntl)>> ("fcntl");
     read = library.getFunction<std::remove_pointer_t<decltype (read)>> ("read");
     write = library.getFunction<std::remove_pointer_t<decltype (write)>> ("write");
     close = library.getFunction<std::remove_pointer_t<decltype (close)>> ("close");
@@ -26,6 +27,7 @@ Runtime::Runtime (const jam::File& file)
     setpgid = library.getFunction<std::remove_pointer_t<decltype (setpgid)>> ("setpgid");
     tcsetpgrp = library.getFunction<std::remove_pointer_t<decltype (tcsetpgrp)>> ("tcsetpgrp");
     setsid = library.getFunction<std::remove_pointer_t<decltype (setsid)>> ("setsid");
+    cygwinInternal = library.getFunction<std::remove_pointer_t<decltype (cygwinInternal)>> ("cygwin_internal");
     waitpid = library.getFunction<std::remove_pointer_t<decltype (waitpid)>> ("waitpid");
     pthreadCreate = library.getFunction<std::remove_pointer_t<decltype (pthreadCreate)>> ("pthread_create");
     pthreadJoin = library.getFunction<std::remove_pointer_t<decltype (pthreadJoin)>> ("pthread_join");
@@ -36,7 +38,7 @@ Runtime::Runtime (const jam::File& file)
 
 bool Runtime::isLoaded() const noexcept
 {
-    return openpty != nullptr and ioctl != nullptr and read != nullptr and write != nullptr and close != nullptr
-           and dup != nullptr and dup2 != nullptr and spawnv != nullptr and kill != nullptr and signal != nullptr and setpgid != nullptr and tcsetpgrp != nullptr and setsid != nullptr and waitpid != nullptr and pthreadCreate != nullptr
+    return openpty != nullptr and ioctl != nullptr and fcntl != nullptr and read != nullptr and write != nullptr and close != nullptr
+           and dup != nullptr and dup2 != nullptr and spawnv != nullptr and kill != nullptr and signal != nullptr and setpgid != nullptr and tcsetpgrp != nullptr and setsid != nullptr and cygwinInternal != nullptr and waitpid != nullptr and pthreadCreate != nullptr
            and pthreadJoin != nullptr and poll != nullptr and errorNumber != nullptr and getOsfhandle != nullptr;
 }

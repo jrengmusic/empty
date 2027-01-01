@@ -8,6 +8,11 @@ public:
         SecureZeroMemory (padding.data(), padding.size());
     }
 
+    ~RuntimePadding()
+    {
+        SecureZeroMemory (padding.data(), padding.size());
+    }
+
 private:
     static constexpr int paddingSize { 32768 };
     std::array<char, paddingSize> padding;
@@ -15,10 +20,35 @@ private:
 
 extern "C" DWORD mainCRTStartup (LPVOID environmentBlock);
 
+static void* volatile runtimePaddingAnchor { nullptr };
+
 extern "C" DWORD cygwinPTYCRTStartup (LPVOID environmentBlock)
 {
     RuntimePadding runtimePadding;
-    return mainCRTStartup (environmentBlock);
+    runtimePaddingAnchor = &runtimePadding;
+    const auto result { mainCRTStartup (environmentBlock) };
+    runtimePaddingAnchor = nullptr;
+    return result;
+}
+
+static void runMessageLoop (const Runtime& runtime, jam::Strings& arguments)
+{
+    static constexpr int firstShellArgument { 5 };
+    const auto sizeHandle { reinterpret_cast<HANDLE> (static_cast<uintptr_t> (jam::String { arguments.getView (2) }.getLargeIntValue())) };
+    const auto packedWinsize { jam::String { arguments.getView (3) }.getLargeIntValue() };
+    const auto newBufferSize { jam::String { arguments.getView (4) }.getIntValue() };
+    arguments.removeRange (0, firstShellArgument);
+
+    auto* messageManager { jam::MessageManager::getInstance() };
+
+    {
+        Session session { runtime, sizeHandle, packedWinsize, newBufferSize, std::move (arguments) };
+        messageManager->runDispatchLoop();
+    }
+
+    jam::Timer::deleteInstance();
+    jam::DeletedAtShutdown::deleteAll();
+    jam::MessageManager::deleteInstance();
 }
 
 int main()
@@ -34,21 +64,7 @@ int main()
     {
         jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, void()> messageLoop { [&runtime, &arguments]
         {
-            const auto sizeHandle { reinterpret_cast<HANDLE> (static_cast<uintptr_t> (jam::String { arguments.getView (2) }.getLargeIntValue())) };
-            const auto packedWinsize { jam::String { arguments.getView (3) }.getLargeIntValue() };
-            const auto newBufferSize { jam::String { arguments.getView (4) }.getIntValue() };
-            arguments.removeRange (0, firstShellArgument);
-
-            auto* messageManager { jam::MessageManager::getInstance() };
-
-            {
-                Session session { runtime, sizeHandle, packedWinsize, newBufferSize, std::move (arguments) };
-                messageManager->runDispatchLoop();
-            }
-
-            jam::Timer::deleteInstance();
-            jam::DeletedAtShutdown::deleteAll();
-            jam::MessageManager::deleteInstance();
+            runMessageLoop (runtime, arguments);
         } };
         void* messageThread { nullptr };
         const auto isCreated { runtime.pthreadCreate (&messageThread, nullptr, [] (void* loop) -> void*

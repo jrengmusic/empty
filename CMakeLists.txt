@@ -59,10 +59,10 @@ endif()
 # PROJECT
 # ==============================================================================
 
-project(EVE
+project(empty
     VERSION "0.0.1"
     LANGUAGES C CXX
-    DESCRIPTION "EVE Audio Plugin"
+    DESCRIPTION "empty Audio Plugin"
 )
 
 if(APPLE)
@@ -267,6 +267,66 @@ endforeach()
 target_include_directories(jam_document INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/../jam")
 target_compile_definitions(jam_document INTERFACE
     JAM_MODULE_AVAILABLE_jam_document=1
+    $<$<NOT:$<CONFIG:Debug>>:NDEBUG=1>
+)
+
+add_library(jam_cryptography INTERFACE)
+file(GLOB _jam_mod_sources_jam_cryptography CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_cryptography/jam_cryptography.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_cryptography/jam_cryptography_*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_cryptography/jam_cryptography.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_cryptography/jam_cryptography_*.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_cryptography/jam_cryptography.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_cryptography/jam_cryptography_*.cpp")
+foreach(_jam_mod_src IN LISTS _jam_mod_sources_jam_cryptography)
+    if(APPLE)
+        string(REGEX REPLACE "\\.cpp$" ".mm" _jam_mod_mm "${_jam_mod_src}")
+        if(NOT "${_jam_mod_mm}" STREQUAL "${_jam_mod_src}" AND EXISTS "${_jam_mod_mm}")
+            set(_jam_mod_src "${_jam_mod_mm}")
+        endif()
+    endif()
+    target_sources(jam_cryptography INTERFACE "${_jam_mod_src}")
+    set_source_files_properties("${_jam_mod_src}" PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+    if("${_jam_mod_src}" MATCHES "\\.c$")
+        set_source_files_properties("${_jam_mod_src}" PROPERTIES LANGUAGE C C_STANDARD 11 C_STANDARD_REQUIRED ON)
+        if(MSVC AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
+            set_source_files_properties("${_jam_mod_src}" PROPERTIES COMPILE_OPTIONS "/experimental:c11atomics")
+        endif()
+    endif()
+endforeach()
+target_include_directories(jam_cryptography INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/../jam")
+target_compile_definitions(jam_cryptography INTERFACE
+    JAM_MODULE_AVAILABLE_jam_cryptography=1
+    $<$<NOT:$<CONFIG:Debug>>:NDEBUG=1>
+)
+
+add_library(jam_git INTERFACE)
+file(GLOB _jam_mod_sources_jam_git CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_git/jam_git.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_git/jam_git_*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_git/jam_git.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_git/jam_git_*.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_git/jam_git.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_git/jam_git_*.cpp")
+foreach(_jam_mod_src IN LISTS _jam_mod_sources_jam_git)
+    if(APPLE)
+        string(REGEX REPLACE "\\.cpp$" ".mm" _jam_mod_mm "${_jam_mod_src}")
+        if(NOT "${_jam_mod_mm}" STREQUAL "${_jam_mod_src}" AND EXISTS "${_jam_mod_mm}")
+            set(_jam_mod_src "${_jam_mod_mm}")
+        endif()
+    endif()
+    target_sources(jam_git INTERFACE "${_jam_mod_src}")
+    set_source_files_properties("${_jam_mod_src}" PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+    if("${_jam_mod_src}" MATCHES "\\.c$")
+        set_source_files_properties("${_jam_mod_src}" PROPERTIES LANGUAGE C C_STANDARD 11 C_STANDARD_REQUIRED ON)
+        if(MSVC AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
+            set_source_files_properties("${_jam_mod_src}" PROPERTIES COMPILE_OPTIONS "/experimental:c11atomics")
+        endif()
+    endif()
+endforeach()
+target_include_directories(jam_git INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/../jam")
+target_compile_definitions(jam_git INTERFACE
+    JAM_MODULE_AVAILABLE_jam_git=1
     $<$<NOT:$<CONFIG:Debug>>:NDEBUG=1>
 )
 
@@ -935,6 +995,8 @@ target_link_libraries(jam_core              INTERFACE Threads::Threads)
 target_link_libraries(jam_events            INTERFACE jam_core)
 target_link_libraries(jam_data_structures   INTERFACE jam_core jam_events)
 target_link_libraries(jam_document          INTERFACE jam_core)
+target_link_libraries(jam_cryptography      INTERFACE jam_core)
+target_link_libraries(jam_git               INTERFACE jam_core jam_cryptography)
 target_link_libraries(jam_web               INTERFACE jam_core)
 target_link_libraries(jam_style             INTERFACE jam_core)
 target_link_libraries(jam_audio_basics      INTERFACE jam_core)
@@ -1027,7 +1089,7 @@ message(STATUS "CAST: modules added from ${CAST_MODULE_PATH}")
 # TARGET — the plugin declaration
 # ==============================================================================
 
-set(CAST_BUNDLE_ID com.jreng.EVE)
+set(CAST_BUNDLE_ID com.jreng.empty)
 
 if(CAST_PROFILE)
     string(APPEND CAST_BUNDLE_ID ".scout")
@@ -1035,7 +1097,7 @@ endif()
 
 add_library(${PROJECT_NAME} STATIC)
 set_target_properties(${PROJECT_NAME} PROPERTIES
-    OUTPUT_NAME "EVE_SharedCode"
+    OUTPUT_NAME "empty_SharedCode"
     POSITION_INDEPENDENT_CODE ON
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
@@ -1053,16 +1115,18 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
 )
 
 target_sources(${PROJECT_NAME} PRIVATE
-    Source/EVEProcessor.h               # jam::AudioProcessor plugin entry class declaration
-    Source/EVEProcessor.cpp             # jam::AudioProcessor plugin entry, state serialization, createPluginFilter
-    Source/EVETerminalProcessor.h       # Terminal processor class declaration
-    Source/EVETerminalProcessor.cpp     # Terminal processor chain: clock, shell, engine ring, history and live lanes
+    Source/EmptyProcessor.h             # jam::AudioProcessor plugin entry class declaration
+    Source/EmptyProcessor.cpp           # jam::AudioProcessor plugin entry, state serialization, createPluginFilter
+    Source/EmptyTerminalProcessor.h     # Terminal processor class declaration
+    Source/EmptyTerminalProcessor.cpp   # Terminal processor chain: clock, shell, engine ring, history and live lanes
     Source/TerminalMemoryTTY.h          # Replay TTY class declaration
     Source/TerminalMemoryTTY.cpp        # Replay TTY: records the shell output, then replays it from memory
     Source/ShellIntegration.h           # Shell integration class declaration
     Source/ShellIntegration.cpp         # Shell integration: scripts, start directory, shell arguments, environment
-    Source/EVEView.h                    # Plugin editor class declaration, jam::PluginEditor
-    Source/EVEView.cpp                  # Plugin editor — theme, component registry and view construction
+    Source/EmptyStyle.h                 # Stateless prompt and listing style registration
+    Source/EmptyStyle.cpp               # Prompt and listing draw-run materialisation on StyleSheet
+    Source/EmptyView.h                  # Plugin editor class declaration, jam::PluginEditor
+    Source/EmptyView.cpp                # Plugin editor — theme, component registry and view construction
     Source/generated/Identifiers.cpp    # Product identifier vocabulary definitions
     Source/generated/Files.cpp          # Product asset file name definitions
     Source/generated/PluginMetadata.cpp # Plugin metadata definition
@@ -1099,6 +1163,8 @@ jam_core
 jam_events
 jam_data_structures
 jam_document
+jam_cryptography
+jam_git
 jam_web
 jam_style
 jam_audio_basics
@@ -1149,7 +1215,7 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
     "$<$<PLATFORM_ID:Windows>:WINVER=_WIN32_WINNT_WIN10>"         # Windows API version
     "$<$<PLATFORM_ID:Windows>:_WIN32_IE=0x0A00>"                  # Windows IE platform version
     "$<$<BOOL:${CAST_PROFILE}>:JAM_USING_PROFILER=1>"             # Profiler zones, profile builds only
-    "$<$<BOOL:${CAST_REPLAY}>:EVE_USING_REPLAY=1>"                # Replay TTY, replay builds only
+    "$<$<BOOL:${CAST_REPLAY}>:EMPTY_USING_REPLAY=1>"              # Replay TTY, replay builds only
 )
 
 # ==============================================================================
@@ -1171,6 +1237,8 @@ jam_core
 jam_events
 jam_data_structures
 jam_document
+jam_cryptography
+jam_git
 jam_web
 jam_style
 jam_audio_basics
@@ -1195,7 +1263,7 @@ jam_profiler
 jam_finder
 )
 
-set(CAST_PLUGIN_PRODUCT_NAME "EVE")
+set(CAST_PLUGIN_PRODUCT_NAME "empty")
 set(CAST_PLUGIN_FORMATS
 ${CAST_FORMATS}
 )
@@ -1307,7 +1375,7 @@ foreach(CAST_FORMAT IN LISTS CAST_PLUGIN_FORMATS)
         )
 
         if(CAST_BUNDLE_ICONS_${CAST_PLUGIN_TARGET})
-            set(CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET} "${CAST_BUNDLE_DIR_${CAST_PLUGIN_TARGET}}/EVE.icns")
+            set(CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET} "${CAST_BUNDLE_DIR_${CAST_PLUGIN_TARGET}}/empty.icns")
             add_custom_command(
                 OUTPUT "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}"
                 COMMAND "${CAST_EXECUTABLE}" --icon "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}" ${CAST_BUNDLE_ICONS_${CAST_PLUGIN_TARGET}}
@@ -1336,7 +1404,7 @@ foreach(CAST_FORMAT IN LISTS CAST_PLUGIN_FORMATS)
         )
     elseif(WIN32)
         if(CAST_BUNDLE_ICONS_${CAST_PLUGIN_TARGET})
-            set(CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET} "${CAST_BUNDLE_DIR_${CAST_PLUGIN_TARGET}}/EVE.ico")
+            set(CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET} "${CAST_BUNDLE_DIR_${CAST_PLUGIN_TARGET}}/empty.ico")
             add_custom_command(
                 OUTPUT "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}"
                 COMMAND "${CAST_EXECUTABLE}" --icon "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}" ${CAST_BUNDLE_ICONS_${CAST_PLUGIN_TARGET}}
@@ -1351,11 +1419,11 @@ foreach(CAST_FORMAT IN LISTS CAST_PLUGIN_FORMATS)
             target_sources(${CAST_PLUGIN_TARGET} PRIVATE "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}")
         endif()
 
-        if(NOT "${CMAKE_CURRENT_SOURCE_DIR}/EVE.rc" STREQUAL "")
-            target_sources(${CAST_PLUGIN_TARGET} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/EVE.rc")
+        if(NOT "${CMAKE_CURRENT_SOURCE_DIR}/empty.rc" STREQUAL "")
+            target_sources(${CAST_PLUGIN_TARGET} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/empty.rc")
             target_include_directories(${CAST_PLUGIN_TARGET} PRIVATE "${CAST_BUNDLE_DIR_${CAST_PLUGIN_TARGET}}")
             if(CAST_BUNDLE_ICONS_${CAST_PLUGIN_TARGET})
-                set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/EVE.rc" PROPERTIES OBJECT_DEPENDS "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}")
+                set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/empty.rc" PROPERTIES OBJECT_DEPENDS "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}")
             endif()
         endif()
     endif()
@@ -1407,6 +1475,8 @@ jam_core
 jam_events
 jam_data_structures
 jam_document
+jam_cryptography
+jam_git
 jam_web
 jam_style
 jam_audio_basics
@@ -1826,7 +1896,7 @@ foreach(CAST_FORMAT ${CAST_FORMATS})
     endif()
 endforeach()
 
-set(CAST_PACK_NAME "EVE v${PROJECT_VERSION} ${CAST_PACK_platform}")
+set(CAST_PACK_NAME "empty v${PROJECT_VERSION} ${CAST_PACK_platform}")
 
 if(CAST_PROFILE)
     string(APPEND CAST_PACK_NAME " scout")

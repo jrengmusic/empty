@@ -1,155 +1,188 @@
+/**
+ * @file Session.h
+ * @brief Event-driven Cygwin and MSYS2 pseudo-terminal bridge relaying stdio, window sizes, and shell exit to `empty`.
+ */
 #pragma once
 
 #include "Runtime.h"
 
 /**
- * @brief Runs one shell in a pseudo terminal, and relays its bytes and window sizes to the host.
+ * @class Session
+ * @brief Hosts one Cygwin or MSYS2 shell in a PTY and relays stdio, resize frames, and `exec`-safe exit events.
  *
- * The constructor starts a thread. The thread opens the shell, copies the output of the shell to the standard output,
- * and stops the message loop when the output ends. Host input goes to the master of the pseudo terminal.
+ * A blocking `Runtime::waitpid` thread can deadlock Cygwin signal and `exec` teardown.
+ * Watching only the initial Win32 process handle drops the PTY early when `exec` swaps the Win32 image.
+ * `Session` pairs a runtime pthread (`masterReader`) with a `jam::SerialContext::Source` (`shellExit`) on the Win32 handle.
+ * When that handle signals, `handleShellExit()` queries `CW_CYGWIN_PID_TO_WINPID` for the active Cygwin PID.
+ * If `exec` created a new Win32 PID for the shell, `Session` re-arms `shellExit` on the new handle.
+ * Otherwise `releaseTerminal()` detaches the helper from the PTY and reaps the child with `WNOHANG`.
+ * That detach lets the master pipe reach EOF and stop the message dispatch loop cleanly.
+ *
+ * Construct `Session` after starting `jam::MessageManager` and checking `Runtime::isLoaded()`.
+ * Run the dispatch loop until `run()` stops it, and destroy `Session` before `Runtime`.
+ *
+ * @code{.cpp}
+ * Session session { runtime, sizeHandle, packedWinsize, bufferSize, shellArguments };
+ * jam::MessageManager::getInstance()->runDispatchLoop();
+ * @endcode
+ *
+ * @see Runtime, jam::TerminalCygwinTTY
  */
 class Session : private jam::AsyncUpdater
 {
 public:
     /**
-     * @brief Starts the thread that opens the shell and relays its output.
+     * @brief Stores session configuration, adopts @p sizeHandle, and starts the `masterReader` runtime pthread.
      *
-     * @param sessionRuntime  Loaded runtime. The session refers to it, so the runtime must outlive the session.
-     * @param sizeHandle      Size pipe from the host. The session takes ownership and closes it.
-     * @param packedWinsize   Start size, packed the way jam::TerminalWinsize::pack gives it.
-     * @param newBufferSize   Capacity in bytes of the size ring and of the stdio rings. The host passes it on the command line.
-     * @param shellArguments  Shell program, followed by its arguments.
+     * @param sessionRuntime  Loaded Cygwin or MSYS2 runtime table that outlives this `Session`.
+     * @param sizeHandle      Win32 pipe handle carrying packed 64-bit `jam::TerminalWinsize` frames; `Session` owns it.
+     * @param packedWinsize   Initial terminal dimensions from `jam::TerminalWinsize::pack()`.
+     * @param newBufferSize   Byte capacity for `sizes` and both `stdio` relay rings; must satisfy `newBufferSize` \> 0.
+     * @param shellArguments  Command vector with the shell executable path at index `0`.
+     * @pre `sessionRuntime.isLoaded()` is `true` and `shellArguments` is not empty.
      */
     Session (const Runtime& sessionRuntime, HANDLE sizeHandle, int64_t packedWinsize, int newBufferSize, jam::Strings shellArguments);
 
-    /** @brief Joins `masterReader`, closes `master`, terminates any remaining `shell` with `SIGKILL`, and joins `shellThread`. */
+    /**
+     * @brief Joins `masterReader`, terminates any remaining shell with `SIGKILL`, and closes `master`.
+     *
+     * Reverse member destruction then closes `shellExit`, `sizeReader`, `stdio`, `shellProcess`, and `sizePipe` via RAII.
+     */
     ~Session() override;
 
 private:
     /**
-     * @brief Writes the host input to the master, then applies the window sizes.
+     * @brief Writes pending host stdin bytes to `master` and applies queued resize frames from `sizes`.
      *
-     * Runs after triggerAsyncUpdate().
+     * Runs on the `jam::MessageManager` thread after `stdio` or `sizeReader` calls `triggerAsyncUpdate()`.
+     * Calls `triggerAsyncUpdate()` again when `Runtime::write` reports a partial write, `EAGAIN`, or `EINTR`.
      */
     void handleAsyncUpdate() override;
 
     /**
-     * @brief Opens the shell and the relays, then copies the master output to the standard output.
+     * @brief Opens the PTY on `masterReader` and copies slave output to stdout until EOF or error.
      *
-     * The call stops the message loop when it returns.
-     * When the shell does not open, the call stops the message loop at once.
-     * The call sets the master non-blocking before it opens the relays.
-     * When the relays do not open, the call hangs up the shell and still copies the master output.
-     * The copy loop waits for the master to become readable, with no timeout.
-     * Each wake makes one writeFromDevice call on the stdio server. The server flushes once per call.
-     * The read callback makes one runtime read per pass. When the runtime read returns bytes and the ring has space, the callback reads the pipe once with jam::ByteFIFO::read. It repeats until a runtime read returns 0 or less, or the ring is full.
-     * The callback returns the bytes read. With no bytes read, it returns 0 when the master would block, and -1 otherwise.
-     * An interrupted poll (EINTR) polls again.
-     * The loop ends when writeFromDevice returns -1. That -1 results from end of the master, a read error, or a flush that leaves no free space.
-     * Any other poll failure also ends the loop.
-     * The call gets the Windows handle of the master pipe from the runtime before the loop. The runtime read comes first in each pass, so the runtime keeps echo, held input and slave end. With more than 256 bytes of echo waiting, echo and pipe output interleave once per 256 bytes of echo. Under discard mode, a discard between the runtime read and the pipe read does not discard the pipe bytes.
+     * Sets `master` non-blocking, opens `stdio`, `sizeReader`, and `shellExit`, and polls `master` without timeout.
+     * Each wake drains `Runtime::read` before `jam::ByteFIFO::read` on the Win32 pipe to preserve runtime echo order.
+     * Stops the `jam::MessageManager` dispatch loop before returning.
      */
     void run();
 
     /**
-     * @brief Opens a pseudo terminal with the start size, starts the shell on its slave, and spawns `shellThread`.
+     * @brief Allocates the PTY pair, sets `FD_CLOEXEC` and `TIOCSCTTY`, and spawns the shell.
      *
-     * The call makes the slave the controlling terminal of the shell, ignores background-terminal signals,
-     * places the shell in its own foreground process group, closes the slave descriptor, and starts `shellThread`
-     * to track the Cygwin PID across `exec` via `waitpid`.
+     * Closes the slave descriptor in the helper before returning so slave EOF arrives when the shell closes.
      *
-     * @return `true` when the shell starts.
+     * @return `true` when `openpty`, `TIOCSCTTY`, and `spawnShell()` succeed; `false` otherwise.
      */
     bool openShell();
 
     /**
-     * @brief Starts the shell with the slave on the standard descriptors, then restores the descriptors.
+     * @brief Spawns the shell with descriptors `0..2` bound to @p slave, then restores helper standard descriptors.
      *
-     * A descriptor that could not be saved is closed, and its Windows standard handle is set again.
+     * Sets `FD_CLOEXEC` on saved helper descriptors so the child inherits only @p slave on `0..2`.
+     * When `dup` fails on a standard descriptor, closes the temporary slot and restores its Win32 standard handle.
      *
-     * @param slave  Slave descriptor of the pseudo terminal.
-     * @return       Process id of the shell. A value that is not positive means the spawn failed.
+     * @param slave  Slave PTY descriptor from `openpty`.
+     * @return       Positive Cygwin PID of the spawned shell, or a non-positive value on failure.
      */
     int spawnShell (int slave) const;
 
     /**
-     * @brief Opens the stdio server and the size reader.
+     * @brief Opens `stdio`, `sizeReader`, and the initial `shellExit` process watcher.
      *
-     * Host input triggers handleAsyncUpdate(). A stdio end hangs up the shell. Size bytes go to the size ring.
+     * Posts `releaseTerminal()` to the message thread when the shell exited before `OpenProcess` acquired a handle.
      *
-     * @return `true` when both relays open.
+     * @return `true` when all active relays and watchers open; `false` otherwise.
      */
     bool openRelays();
 
     /**
-     * @brief Applies each complete packed size in the size ring to the window size of the master.
+     * @brief Reads complete 8-byte little-endian `TerminalWinsize` frames from `sizes` and updates `master`.
      *
-     * The call sets each size on the master via `ioctl`.
-     * When the call consumes at least one record, it sends `SIGWINCH` (`windowChangeSignal`) to `shell`.
-     * A partial record stays in the ring for the next call.
+     * Applies each complete frame via `TIOCSWINSZ` and sends one `SIGWINCH` to `shell`.
+     * Leaves trailing partial bytes in `sizes` for the next update.
      */
     void setWinsize();
 
-    /** @brief Number of the POSIX hangup signal. It ends the shell when the host closes the standard streams or the relays do not open. */
-    static constexpr int hangupSignal { 1 };
-    /** @brief Number of the POSIX `EAGAIN` error in the cygwin runtime. A non-blocking read gives it when no data waits. */
-    static constexpr int wouldBlock { 11 };
-    /** @brief Number of the POSIX `EINTR` error in the cygwin runtime. A call gives it when a signal interrupts the call. */
-    static constexpr int interruptedCall { 4 };
+    static constexpr int hangupSignal { 1 };           ///< Cygwin `SIGHUP` (`1`), ignored in the helper and sent to `shell` on host stdin EOF.
+    static constexpr int wouldBlock { 11 };            ///< Cygwin `EAGAIN` (`11`), returned by non-blocking PTY I/O when no data or space waits.
+    static constexpr int interruptedCall { 4 };        ///< Cygwin `EINTR` (`4`), returned when a signal interrupts `poll` or `write`.
+    static constexpr int backgroundReadSignal { 21 };  ///< Cygwin `SIGTTIN` (`21`), ignored so terminal group handoff never stops the helper.
+    static constexpr int backgroundWriteSignal { 22 }; ///< Cygwin `SIGTTOU` (`22`), ignored so `tcsetpgrp` and `ioctl` never stop the helper.
+    static constexpr int setDescriptorFlags { 2 };     ///< Cygwin `F_SETFD` (`2`) command code for `Runtime::fcntl`.
+    static constexpr int closeOnExec { 1 };            ///< Cygwin `FD_CLOEXEC` (`1`) descriptor flag that prevents inheritance across `exec`.
+    static constexpr int getWindowsProcessId { 18 };   ///< `cygwin_internal` `CW_CYGWIN_PID_TO_WINPID` (`18`) query code mapping Cygwin PID to Win32 PID.
+    static constexpr int noHang { 1 };                 ///< Cygwin `WNOHANG` (`1`) flag for non-blocking `Runtime::waitpid` calls.
 
     /**
-     * @brief Waits for the Cygwin PID `shell` to exit across `exec`, clears `shell`, and detaches the controlling terminal.
+     * @brief Stores @p spawned, ignores terminal job-control signals, sets foreground group ownership, and opens `shellProcess`.
      *
-     * Runs on `shellThread` (a Cygwin pthread), so calling `releaseTerminal()` directly avoids
-     * any lifetime race with the message dispatch loop stopping.
+     * @param slave    Slave PTY descriptor open during `openShell()`.
+     * @param spawned  Positive Cygwin PID from `spawnShell()`.
      */
-    void waitShell();
+    void configureSpawnedShell (int slave, int spawned);
 
     /**
-     * @brief Releases the controlling terminal after the shell exits so master reads reach EOF.
+     * @brief Assigns `shellExit.onReady` and arms `shellExit` on @p processHandle.
      *
-     * Moves the helper into @p shellPid's process group and calls `setsid()` to close the controlling terminal.
+     * Sets `shellExit.onReady` before every `shellExit.open()` call because `Source::open()` moves the callback.
      *
-     * @param shellPid  Cygwin PID of the exited shell.
+     * @param processHandle  Win32 `SYNCHRONIZE` handle for the active shell process image.
+     * @return               `true` when `shellExit.open()` succeeds and arms the wait; `false` otherwise.
      */
-    void releaseTerminal (int shellPid) const;
+    bool openShellExit (HANDLE processHandle);
 
     /**
-     * @brief Unpacks a window size from its packed form.
+     * @brief Checks a signaled `shellProcess` on the message thread to separate Cygwin `exec` from shell exit.
      *
-     * @param packed  Packed window size.
-     * @return        Window size in the layout of the pseudo terminal.
+     * Closes `shellExit` and queries `CW_CYGWIN_PID_TO_WINPID` for `shell`.
+     * Re-arms `shellExit` when `exec` created a new Win32 PID for `shell`, or calls `releaseTerminal()` on exit.
+     */
+    void handleShellExit();
+
+    /**
+     * @brief Detaches the helper from the controlling PTY and reaps the exited shell without blocking.
+     *
+     * Exchanges `shell` with `-1`, then calls `setpgid`, `setsid`, and `waitpid` with `noHang`.
+     * Ignores `-1` results (`ESRCH`, `EPERM`, `ECHILD`) because concurrent child exit can race teardown.
+     */
+    void releaseTerminal();
+
+    /**
+     * @brief Reads available PTY output from @p master and its Win32 @p masterPipe into @p data.
+     *
+     * Calls `Runtime::read` before `jam::ByteFIFO::read` on @p masterPipe in each pass to keep runtime echo ordered.
+     *
+     * @param runtime     Loaded Cygwin or MSYS2 runtime table.
+     * @param master      Non-blocking PTY master descriptor.
+     * @param masterPipe  Win32 pipe handle of @p master from `Runtime::getOsfhandle`.
+     * @param data        Destination byte buffer that `stdio` owns.
+     * @param maxBytes    Maximum byte count to copy into @p data.
+     * @return            Positive byte count read, `0` when drained (`EAGAIN`), or `-1` on EOF or error.
+     */
+    static int readMasterPipe (const Runtime& runtime, int master, HANDLE masterPipe, char* data, int maxBytes);
+
+    /**
+     * @brief Unpacks a 64-bit `jam::TerminalWinsize` value into a Cygwin `Winsize` record.
+     *
+     * @param packed  Packed terminal dimensions from the command line or `sizePipe`.
+     * @return        `Winsize` struct for `openpty` or `TIOCSWINSZ`.
      */
     static Winsize getWinsize (int64_t packed);
 
-    /**
-     * @brief Capacity in bytes of the size ring and of both rings of the stdio server.
-     *
-     * The host passes the value on the command line, and the constructor stores it.
-     * The master read fills the output ring of the stdio server. The stdio reader and the size reader give the same value to their readiness clocks.
-     */
-    const int bufferSize;
-
-    /** @brief Runtime that the session calls. The session does not own it. */
-    const Runtime& runtime;
-    /** @brief Size pipe from the host. The session closes it. */
-    const std::unique_ptr<void, decltype (&CloseHandle)> sizePipe;
-    /** @brief Shell program and its arguments, as passed to the constructor. */
-    const jam::Strings arguments;
-    /** @brief Window size of the pseudo terminal at its creation. */
-    const Winsize startSize;
-    /** @brief Master descriptor of the pseudo terminal. openShell() sets it. -1 until then. */
-    int master { -1 };
-    /** @brief Process id of the shell. openShell() sets it. Not positive until then. */
-    std::atomic<int> shell { -1 };
-    /** @brief Ring of packed window sizes from the size pipe. setWinsize() reads it. */
-    jam::ByteFIFO sizes;
-    /** @brief Standard streams of the helper. Host input goes to the master, and master output goes to the standard output. */
-    jam::StdioServer stdio;
-    /** @brief Readiness source of the size pipe. */
-    jam::AsyncOutputStream sizeReader;
-    /** @brief Handle of the reader thread that the constructor starts. The destructor joins it. */
-    void* masterReader { nullptr };
-    /** @brief Handle of the Cygwin pthread running `waitShell()`. `openShell()` starts it and `~Session()` joins it. */
-    void* shellThread { nullptr };
+    const int bufferSize;                                                                  ///< Byte capacity shared by `sizes` and both `stdio` relay rings.
+    const Runtime& runtime;                                                                ///< Borrowed reference to the caller-owned Cygwin or MSYS2 runtime table.
+    const std::unique_ptr<void, decltype (&CloseHandle)> sizePipe;                         ///< Owned Win32 pipe handle that receives packed resize frames from `empty`.
+    const jam::Strings arguments;                                                          ///< Shell executable path and arguments passed at construction.
+    const Winsize startSize;                                                               ///< Initial PTY dimensions unpacked at construction.
+    int master { -1 };                                                                     ///< POSIX master PTY descriptor, or `-1` before `openShell()` succeeds.
+    std::atomic<int> shell { -1 };                                                         ///< Active Cygwin shell PID, or `-1` before spawn and after `releaseTerminal()`.
+    DWORD shellProcessId { 0 };                                                            ///< Win32 PID that `shellExit` watches for the active Cygwin `shell`.
+    std::unique_ptr<void, decltype (&CloseHandle)> shellProcess { nullptr, &CloseHandle }; ///< Owned Win32 `SYNCHRONIZE` handle for `shellProcessId`.
+    jam::ByteFIFO sizes;                                                                   ///< Ring buffer holding packed 64-bit resize frames for `setWinsize()`.
+    jam::StdioServer stdio;                                                                ///< Asynchronous Win32 stdin and stdout relay between the host and `master`.
+    jam::AsyncOutputStream sizeReader;                                                     ///< Readiness watcher that copies bytes from `sizePipe` into `sizes`.
+    jam::SerialContext::Source shellExit;                                                  ///< Wait source that signals on the message thread when `shellProcess` exits.
+    void* masterReader { nullptr };                                                        ///< Cygwin pthread handle running `run()`, joined in `~Session()`.
 };

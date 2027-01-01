@@ -7,7 +7,7 @@
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
 | name                        | format  | value                                 | format    | description                                             |
 +=============================+=========+=======================================+===========+=========================================================+
-| view layout                 | toCamel | default-eve.md                        | toLiteral | Virgin settings, seeded to eve/display.md.              |
+| view layout                 | toCamel | default-empty.md                      | toLiteral | Virgin settings, seeded to empty/display.md.            |
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
 | settings layout             | toCamel | SettingsLayout.html                   | toLiteral | Settings dialog layout.                                 |
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
@@ -15,7 +15,7 @@
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
 | markdown settings directory | toCamel | JAM_STRINGIFY (CAST_CONFIG_DIRECTORY) |           | User settings directory, relative to home.              |
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
-| markdown settings file name | toCamel | eve/display.md                        | toLiteral | User settings file name on disk.                        |
+| markdown settings file name | toCamel | empty/display.md                      | toLiteral | User settings file name on disk.                        |
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
 | up normal                   | toCamel | up_normal.svg                         | toLiteral | Up-button normal icon.                                  |
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
@@ -31,15 +31,15 @@
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
 | shell integration directory | toCamel | shell                                 | toLiteral | Shell hook folder, relative to the settings folder.     |
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
-| zsh environment             | toCamel | zsh_zshenv.zsh                        | toLiteral | zsh .zshenv that loads the EVE hooks.                   |
+| zsh environment             | toCamel | zsh_zshenv.zsh                        | toLiteral | zsh .zshenv that loads the empty hooks.                 |
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
-| zsh integration             | toCamel | zsh_integration.zsh                   | toLiteral | zsh EVE hooks.                                          |
+| zsh integration             | toCamel | zsh_integration.zsh                   | toLiteral | zsh empty hooks.                                        |
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
-| bash integration            | toCamel | bash_integration.bash                 | toLiteral | bash EVE hooks.                                         |
+| bash integration            | toCamel | bash_integration.bash                 | toLiteral | bash empty hooks.                                       |
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
-| powershell integration      | toCamel | powershell_integration.ps1            | toLiteral | PowerShell EVE hooks.                                   |
+| powershell integration      | toCamel | powershell_integration.ps1            | toLiteral | PowerShell empty hooks.                                 |
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
-| shell command               | toCamel | eve                                   | toLiteral | Command that scripts run to reach EVE.                  |
+| shell command               | toCamel | em                                    | toLiteral | Command that scripts run to reach empty.                |
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
 | archive extension           | toCamel | zip                                   | toLiteral | Extension of the pty helper archive in the binary data. |
 +-----------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+

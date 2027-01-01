@@ -31,7 +31,7 @@ namespace ProjectInfo
  * Every field is a complete literal; nothing downstream derives, concatenates, or restates a value.
  */
 
-    static constexpr const char* const projectName      { "EVE"                                              };///< Product name.
+    static constexpr const char* const projectName      { "empty"                                            };///< Product name.
     static constexpr const char* const companyName      { "JRENG"                                            };///< Company name.
     static constexpr const char* const legalCompanyName { "Jubilant Research of Eclectic Novelty Generation" };///< Full legal company name.
     static constexpr const char* const versionString    { "0.0.1"                                            };///< Product version string.

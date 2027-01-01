@@ -2,10 +2,10 @@
 version: 0.0.1
 ---
 
-# EVE
+# empty
 
-This file is the virgin configuration of EVE. It carries only the app tables: the display settings,
-the key bindings and the user configuration. It is the binary default of ~/.config/end/eve/display.md,
+This file is the virgin configuration of empty. It carries only the app tables: the display settings,
+the key bindings and the user configuration. It is the binary default of ~/.config/end/empty/display.md,
 and it is written there when that file is missing or older. A valid disk copy overlays it row by row.
 Keys are lower-case words that the reader formats to the reserved identifiers.
 
@@ -33,6 +33,42 @@ Editor scaling, initial window size and zoom step.
 | finder rows           | string  | AUTO             |                | Rows of the finder list. A number caps the rows. AUTO shows the entries of the folder, |
 |                       |         |                  |                | up to the free space.                                                                  |
 +-----------------------+---------+------------------+----------------+----------------------------------------------------------------------------------------+
+| prompt                | bool    | true             |                | Enable native empty shell prompt.                                                      |
++-----------------------+---------+------------------+----------------+----------------------------------------------------------------------------------------+
+| transient prompt      | bool    | true             |                | Collapse submitted prompts to the transient prompt glyph.                              |
++-----------------------+---------+------------------+----------------+----------------------------------------------------------------------------------------+
+| prompt path           | string  | folder           | folder, short, full | Directory path display style in the shell prompt.                                      |
++-----------------------+---------+------------------+----------------+----------------------------------------------------------------------------------------+
+| prompt duration       | int     | 2000             |                | Minimum command duration in milliseconds to show in the prompt.                        |
++-----------------------+---------+------------------+----------------+----------------------------------------------------------------------------------------+
+| ls icons              | bool    | true             |                | Show file and folder icons on ls output blocks.                                        |
++-----------------------+---------+------------------+----------------+----------------------------------------------------------------------------------------+
+| ls git                | bool    | true             |                | Show Git status glyphs on ls output blocks.                                            |
++-----------------------+---------+------------------+----------------+----------------------------------------------------------------------------------------+
+| frecency              | bool    | true             |                | Enable native directory frecency on cd.                                                |
++-----------------------+---------+------------------+----------------+----------------------------------------------------------------------------------------+
+
+## prompt
+
+Shell prompt segment layout and colour bindings.
+
++--------------+--------+-----------+------+-------+-------------------------+---------------------------------------------------+
+| key          | type   | value     | line | align | colour                  | description                                       |
++==============+========+===========+======+=======+=========================+===================================================+
+| frame top    | string | ╭─        | 1    | left  | promptFrameColourId     | Top-left prompt frame prefix.                     |
++--------------+--------+-----------+------+-------+-------------------------+---------------------------------------------------+
+| root         | string | root      | 1    | left  | promptRootColourId      | Elevated root indicator icon.                     |
++--------------+--------+-----------+------+-------+-------------------------+---------------------------------------------------+
+| path         | string | path      | 1    | left  | promptPathColourId      | Working directory path segment.                   |
++--------------+--------+-----------+------+-------+-------------------------+---------------------------------------------------+
+| duration     | string | duration  | 1    | right | promptDurationColourId  | Last command elapsed duration segment.            |
++--------------+--------+-----------+------+-------+-------------------------+---------------------------------------------------+
+| git          | string | git       | 1    | right | promptGitCleanColourId  | In-process Git branch and status segment.         |
++--------------+--------+-----------+------+-------+-------------------------+---------------------------------------------------+
+| frame bottom | string | ╰─        | 2    | left  | promptFrameColourId     | Bottom-left input line frame prefix.              |
++--------------+--------+-----------+------+-------+-------------------------+---------------------------------------------------+
+| transient    | string |          | 0    | left  | promptTransientColourId | Transient prompt prefix after command submit.     |
++--------------+--------+-----------+------+-------+-------------------------+---------------------------------------------------+
 
 ## keys
 
@@ -43,7 +79,7 @@ a two-character value is a sequence (gg). A key description such as ctrl+u or es
 non-printing key. The prefix key (\`) enters the prefix layer. A row with the layer prefix works
 after the prefix key. Press \` twice to send it to the shell. sequence timeout (ms) ends a sequence
 or a layer. Under END, END owns the prefix layer. In terminal mode paste (cmd+v, or ctrl+shift+v on
-Windows) and newline (shift+return) also stay in EVE. Every other key goes to the shell.
+Windows) and newline (shift+return) also stay in empty. Every other key goes to the shell.
 
 +------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
 | key              | type   | value                   | mode               | layer  | description                       |
@@ -266,15 +302,15 @@ launch; the host state overrides it after restore.
 +-------------------+--------+--------------------------------+--------------------------------------------------------------------------------+
 | history capacity  | int    | 10000                          | Lines of terminal history that the record keeps.                               |
 +-------------------+--------+--------------------------------+--------------------------------------------------------------------------------+
-| shell integration | bool   | true                           | Load the EVE shell hooks: OSC 7 and OSC 133 A, C and D.                        |
+| shell integration | bool   | true                           | Load the empty shell hooks: OSC 7 and OSC 133 A/B/C/D.                         |
 +-------------------+--------+--------------------------------+--------------------------------------------------------------------------------+
 | start directory   | string | ~                              | Folder where the shell starts. ~ is the home folder.                           |
 +-------------------+--------+--------------------------------+--------------------------------------------------------------------------------+
 | shell             | string |                                | Shell program and its arguments. Empty: MSYS2 zsh on Windows, $SHELL on macOS. |
 +-------------------+--------+--------------------------------+--------------------------------------------------------------------------------+
-| msys runtime      | string | C:/msys64/usr/bin/msys-2.0.dll | MSYS2 runtime that eve-cygwinPTY loads for an MSYS2 shell. Windows only.       |
+| msys runtime      | string | C:/msys64/usr/bin/msys-2.0.dll | MSYS2 runtime that empty-cygwinPTY loads for an MSYS2 shell. Windows only.     |
 +-------------------+--------+--------------------------------+--------------------------------------------------------------------------------+
-| cygwin runtime    | string | C:/cygwin64/bin/cygwin1.dll    | Cygwin runtime that eve-cygwinPTY loads for a Cygwin shell. Windows only.      |
+| cygwin runtime    | string | C:/cygwin64/bin/cygwin1.dll    | Cygwin runtime that empty-cygwinPTY loads for a Cygwin shell. Windows only.    |
 +-------------------+--------+--------------------------------+--------------------------------------------------------------------------------+
 
 ## window

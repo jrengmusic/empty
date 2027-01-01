@@ -9,7 +9,7 @@
 | @module-path | ${CMAKE_CURRENT_SOURCE_DIR}/../../jam        |
 | @source      | ${CMAKE_CURRENT_SOURCE_DIR}/Source           |
 | @generated   | ${CMAKE_CURRENT_SOURCE_DIR}/Source/generated |
-| @productName | eve-cygwinPTY                                |
+| @productName | empty-cygwinPTY                              |
 +--------------+----------------------------------------------+
 
 ## project info
@@ -37,7 +37,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +-----------------------------+-----------------------------------------+------------------------------------+
 | key                         | value                                   | description                        |
 +=============================+=========================================+====================================+
-| projectDescription          | MSYS2 and Cygwin pty helper of EVE      | Project description, single line   |
+| projectDescription          | MSYS2 and Cygwin pty helper of empty    | Project description, single line   |
 +-----------------------------+-----------------------------------------+------------------------------------+
 | minimumVersion              | 4.2.0                                   | CMake minimum version              |
 +-----------------------------+-----------------------------------------+------------------------------------+

@@ -22,7 +22,7 @@ namespace files
 
 /** @brief Product layout file names. */
 
-    extern const jam::Identifier viewLayout;               ///< Virgin settings, seeded to eve/display.md.
+    extern const jam::Identifier viewLayout;               ///< Virgin settings, seeded to empty/display.md.
     extern const jam::Identifier settingsLayout;           ///< Settings dialog layout.
     extern const jam::Identifier parametersLayout;         ///< Parameter descriptor tables.
     extern const jam::Identifier markdownSettingsDirectory;///< User settings directory, relative to home.
@@ -34,11 +34,11 @@ namespace files
     extern const jam::Identifier downOver;                 ///< Down-button over icon.
     extern const jam::Identifier downDown;                 ///< Down-button down icon.
     extern const jam::Identifier shellIntegrationDirectory;///< Shell hook folder, relative to the settings folder.
-    extern const jam::Identifier zshEnvironment;           ///< zsh .zshenv that loads the EVE hooks.
-    extern const jam::Identifier zshIntegration;           ///< zsh EVE hooks.
-    extern const jam::Identifier bashIntegration;          ///< bash EVE hooks.
-    extern const jam::Identifier powershellIntegration;    ///< PowerShell EVE hooks.
-    extern const jam::Identifier shellCommand;             ///< Command that scripts run to reach EVE.
+    extern const jam::Identifier zshEnvironment;           ///< zsh .zshenv that loads the empty hooks.
+    extern const jam::Identifier zshIntegration;           ///< zsh empty hooks.
+    extern const jam::Identifier bashIntegration;          ///< bash empty hooks.
+    extern const jam::Identifier powershellIntegration;    ///< PowerShell empty hooks.
+    extern const jam::Identifier shellCommand;             ///< Command that scripts run to reach empty.
     extern const jam::Identifier archiveExtension;         ///< Extension of the pty helper archive in the binary data.
 
 /**______________________________END OF NAMESPACE______________________________*/

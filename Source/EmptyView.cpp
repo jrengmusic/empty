@@ -1,4 +1,5 @@
-#include "EVEView.h"
+#include "EmptyView.h"
+#include "EmptyStyle.h"
 #include "ShellIntegration.h"
 
 static std::optional<int> getActiveGridLine (const jam::TextEditor& editor, const jam::Properties& lists)
@@ -140,7 +141,7 @@ static void paintOpenMode (jam::Graphics& g, const jam::TextEditor& editor, cons
     });
 }
 
-EVEView::EVEView (jam::AudioModel& newModel,
+EmptyView::EmptyView (jam::AudioModel& newModel,
                   jam::PluginEditorLayout& newLayout,
                   jam::AudioProcessor& processorToConnectTo)
     : jam::PluginEditor (processorToConnectTo, newModel, newLayout)
@@ -158,7 +159,7 @@ EVEView::EVEView (jam::AudioModel& newModel,
     getTerminalState().setProperty (Id::markdownFile, jam::String {}, nullptr);
 }
 
-EVEView::~EVEView()
+EmptyView::~EmptyView()
 {
     root.removeKeyListener (this);
 #if JAM_USING_PROFILER
@@ -166,7 +167,7 @@ EVEView::~EVEView()
 #endif
 }
 
-void EVEView::resized()
+void EmptyView::resized()
 {
     setRootBounds();
 
@@ -186,19 +187,19 @@ void EVEView::resized()
             ephemeral->setBounds (getLocalBounds());
 }
 
-void EVEView::styleSheetChanged()
+void EmptyView::styleSheetChanged()
 {
     jam::PluginEditor::styleSheetChanged();
     getTerminalState().setProperty (Id::background, jam::PropertyValue { static_cast<int64_t> (root.findColour (map::ColourId::resizableWindowBackgroundColourId).getARGB()) }, nullptr);
 }
 
-void EVEView::setAppearance()
+void EmptyView::setAppearance()
 {
     jam::ViewManager::setAppearance (view.get(), ephemeralStyles, model.getAppearance());
     jam::PluginEditor::setAppearance();
 }
 
-bool EVEView::isInterestedInFileDrag (const jam::Strings& files)
+bool EmptyView::isInterestedInFileDrag (const jam::Strings& files)
 {
     for (int index { 0 }; index < files.size(); ++index)
         if (ShellIntegration::hasControlByte (files.getView (index))) return false;
@@ -206,7 +207,7 @@ bool EVEView::isInterestedInFileDrag (const jam::Strings& files)
     return true;
 }
 
-void EVEView::filesDropped (const jam::Strings& files, int, int)
+void EmptyView::filesDropped (const jam::Strings& files, int, int)
 {
     const auto text { getTerminalProcessor().getQuotedPaths (files) };
 
@@ -217,7 +218,7 @@ void EVEView::filesDropped (const jam::Strings& files, int, int)
     });
 }
 
-void EVEView::parentHierarchyChanged()
+void EmptyView::parentHierarchyChanged()
 {
     jam::PluginEditor::parentHierarchyChanged();
 
@@ -225,34 +226,34 @@ void EVEView::parentHierarchyChanged()
         root.grabKeyboardFocus();
 }
 
-bool EVEView::keyPressed (const jam::KeyPress& key, jam::Component*)
+bool EmptyView::keyPressed (const jam::KeyPress& key, jam::Component*)
 {
     auto markdownState { getOrCreateMarkdownState() };
 
     return commandManager->invokeKey (key, markdownState, false) or markdownState.hasProperty (Id::mode);
 }
 
-void EVEView::resizeStart()
+void EmptyView::resizeStart()
 {
     stopTimer();
     setResizing (true);
 }
 
-void EVEView::resizeEnd()
+void EmptyView::resizeEnd()
 {
     stopTimer();
     setResizing (false);
 
     auto terminal { getTerminalState() };
 
-    getEVEProcessor().applyRule (Id::size, [this] (jam::Properties& tree)
+    getEmptyProcessor().applyRule (Id::size, [this] (jam::Properties& tree)
     {
         tree.setProperty (Id::width, getWidth(), nullptr);
         tree.setProperty (Id::height, getHeight(), nullptr);
     }, terminal);
 }
 
-void EVEView::setResizing (bool newIsResizing)
+void EmptyView::setResizing (bool newIsResizing)
 {
     applyToTextEditors ([this, newIsResizing] (jam::TextEditor& editor)
     {
@@ -260,7 +261,7 @@ void EVEView::setResizing (bool newIsResizing)
     });
 }
 
-bool EVEView::isResizing() const
+bool EmptyView::isResizing() const
 {
     bool isAnyResizing { false };
 
@@ -272,12 +273,12 @@ bool EVEView::isResizing() const
     return isAnyResizing;
 }
 
-void EVEView::timerCallback()
+void EmptyView::timerCallback()
 {
     resizeEnd();
 }
 
-void EVEView::propertyChanged (jam::Properties& tree, const jam::Identifier& property)
+void EmptyView::propertyChanged (jam::Properties& tree, const jam::Identifier& property)
 {
     if (tree.hasType (jam::Identifier::toType (Id::terminal)) and terminalEvents.contains (property))
         terminalEvents.get (property, tree);
@@ -301,7 +302,32 @@ void EVEView::propertyChanged (jam::Properties& tree, const jam::Identifier& pro
     jam::PluginEditor::propertyChanged (tree, property);
 }
 
-void EVEView::registerTerminalEvents()
+void EmptyView::childAdded (jam::Properties& parent, jam::Properties& child)
+{
+    jam::ignoreUnused (child);
+
+    if (parent == getImagesState())
+        addImagePreview (parent);
+}
+
+void EmptyView::childRemoved (jam::Properties& parent, jam::Properties& child, int index)
+{
+    jam::ignoreUnused (child, index);
+
+    if (parent == getImagesState() and parent.getNumChildren() == 0)
+        imagePreview.reset();
+}
+
+void EmptyView::propertiesRedirected (jam::Properties& tree)
+{
+    imagePreview.reset();
+    jam::PluginEditor::propertiesRedirected (tree);
+
+    if (const auto imagesState { getImagesState() }; imagesState.isValid() and imagesState.getNumChildren() > 0)
+        addImagePreview (imagesState);
+}
+
+void EmptyView::registerTerminalEvents()
 {
     terminalEvents.add (Id::numCommands, [this] (const jam::Identifier&, const jam::Properties&)
     {
@@ -320,6 +346,12 @@ void EVEView::registerTerminalEvents()
     {
         getTerminalProcessor().copyToClipboard (jam::PropertyConvert::toInt64 (terminal.getProperty (Id::clipboard)));
     });
+
+    for (const auto& id : { Id::numGitUpdates, Id::cwd })
+        terminalEvents.add (id, [this] (const jam::Identifier&, const jam::Properties&)
+        {
+            applyToTextEditors ([] (jam::TextEditor& editor) { editor.setLayout(); });
+        });
 
     terminalEvents.add (Id::shellExited, [this] (const jam::Identifier&, const jam::Properties& terminal)
     {
@@ -430,9 +462,11 @@ void EVEView::registerTerminalEvents()
         }
     });
 
-#if JAM_USING_PROFILER
     terminalEvents.add (Id::numPrompts, [this] (const jam::Identifier&, const jam::Properties& terminal)
     {
+        applyToTextEditors ([] (jam::TextEditor& editor) { editor.setLayout(); });
+
+#if JAM_USING_PROFILER
         if (jam::PropertyConvert::toInt (terminal.getProperty (Id::numPrompts)) == 1)
         {
             root.repaint();
@@ -440,13 +474,20 @@ void EVEView::registerTerminalEvents()
             if (auto* peer { root.getPeer() }; peer != nullptr)
                 peer->performAnyPendingRepaintsNow();
 
-            getEVEProcessor().applyRule (Id::promptPainted, [this] { commandManager->invokeDirectly (jam::StandardCommandIDs::quit, true); });
+            getEmptyProcessor().applyRule (Id::promptPainted, [this] { commandManager->invokeDirectly (jam::StandardCommandIDs::quit, true); });
         }
-    });
+#else
+        jam::ignoreUnused (terminal);
 #endif
+    });
+
+    terminalEvents.add (Id::isRecording, [this] (const jam::Identifier&, const jam::Properties&)
+    {
+        applyToTextEditors ([] (jam::TextEditor& editor) { editor.setLayout(); });
+    });
 }
 
-void EVEView::registerFinderEvents()
+void EmptyView::registerFinderEvents()
 {
     finderEvents.add (Id::status, [] (const jam::Identifier&, const jam::Properties& finder)
     {
@@ -460,13 +501,13 @@ void EVEView::registerFinderEvents()
     });
 }
 
-void EVEView::initialiseTheme (const jam::Properties& settings)
+void EmptyView::initialiseTheme (const jam::Properties& settings)
 {
     styleManager.create (jam::ResourceFetchers { BinaryData::fetcher }, settings);
     jam::StyleManager::setAppearance (styleManager->getDefaultStyle(), model.getAppearance());
 }
 
-void EVEView::initialiseRegistry()
+void EmptyView::initialiseRegistry()
 {
     jam::Registry::Registration registration;
 
@@ -506,7 +547,7 @@ static void setDecoders (jam::ImagePreviewComponent* preview)
     jam::TerminalProcessor::setDecoders (*preview);
 }
 
-void EVEView::registerButtons (jam::Registry::Registration& registration)
+void EmptyView::registerButtons (jam::Registry::Registration& registration)
 {
     registration.buttons = [] (jam::Registry& registry)
     {
@@ -537,7 +578,7 @@ void EVEView::registerButtons (jam::Registry::Registration& registration)
     };
 }
 
-void EVEView::registerViewComponents (jam::Registry::Registration& registration)
+void EmptyView::registerViewComponents (jam::Registry::Registration& registration)
 {
     registration.components = [] (jam::Registry& registry)
     {
@@ -582,29 +623,29 @@ void EVEView::registerViewComponents (jam::Registry::Registration& registration)
     };
 }
 
-EVEView& EVEView::getEVEView (jam::Component& component)
+EmptyView& EmptyView::getEmptyView (jam::Component& component)
 {
-    return static_cast<EVEView&> (static_cast<Root&> (component).editor);
+    return static_cast<EmptyView&> (static_cast<Root&> (component).editor);
 }
 
-void EVEView::registerCallbacks()
+void EmptyView::registerCallbacks()
 {
     registry->callbacks.add (jam::String::toTag (Id::UIScale),
                              [] (const jam::String&, jam::Component& component)
                              {
-                                 getEVEView (component).resized();
+                                 getEmptyView (component).resized();
                              });
 
     registry->callbacks.add (finderCommandId->get (map::FinderCommandId::openFile),
                              [] (const jam::String&, jam::Component& component)
                              {
-                                 getEVEView (component).openFile();
+                                 getEmptyView (component).openFile();
                              });
 
     registry->callbacks.add (commandId->get (map::CommandId::markdown),
                              [] (const jam::String&, jam::Component& component)
                              {
-                                 auto& editor { getEVEView (component) };
+                                 auto& editor { getEmptyView (component) };
                                  const auto url { editor.getUrl() };
 
                                  if (url.isLocalFile())
@@ -614,7 +655,7 @@ void EVEView::registerCallbacks()
     registry->callbacks.add (finderCommandId->get (map::FinderCommandId::dismiss),
                              [] (const jam::String&, jam::Component& component)
                              {
-                                 auto& editor { getEVEView (component) };
+                                 auto& editor { getEmptyView (component) };
 
                                  if (jam::PropertyConvert::toString (editor.getTerminalState().getProperty (Id::markdownFile)).isNotEmpty())
                                      editor.getTerminalState().setProperty (Id::markdownFile, jam::String {}, nullptr);
@@ -627,7 +668,7 @@ void EVEView::registerCallbacks()
         registry->callbacks.add (commandId->get (command),
                                  [direction = direction] (const jam::String&, jam::Component& component)
                                  {
-                                     auto& editor { getEVEView (component) };
+                                     auto& editor { getEmptyView (component) };
 
                                      editor.setZoom (jam::PropertyConvert::toFloat (editor.getTerminalState().getProperty (Id::zoom)) + direction * jam::PropertyConvert::toFloat (editor.styleManager->getDefaultStyle().getDisplayStyle (Id::zoomStep, {})));
                                  });
@@ -636,13 +677,13 @@ void EVEView::registerCallbacks()
     registry->callbacks.add (commandId->get (map::CommandId::zoomReset),
                              [] (const jam::String&, jam::Component& component)
                              {
-                                 getEVEView (component).setZoom (1.0f);
+                                 getEmptyView (component).setZoom (1.0f);
                              });
 
     registry->callbacks.add (jam::String::toTag (Id::message),
                              [] (const jam::String&, jam::Component& component)
                              {
-                                 auto& editor { getEVEView (component) };
+                                 auto& editor { getEmptyView (component) };
                                  const auto errors { jam::String { editor.model.getOrCreateComponentProperty (jam::String::toTag (Id::message), Id::value).toString() } };
 
                                  if (errors.isNotEmpty())
@@ -652,7 +693,7 @@ void EVEView::registerCallbacks()
     registry->callbacks.add (jam::String::toTag (Id::historyCapacity),
                              [] (const jam::String&, jam::Component& component)
                              {
-                                 auto& editor { getEVEView (component) };
+                                 auto& editor { getEmptyView (component) };
 
                                  jam::MessageBox::historyCleared (&editor);
                                  editor.clearHistory();
@@ -661,7 +702,7 @@ void EVEView::registerCallbacks()
     registry->callbacks.add (commandId->get (map::CommandId::open),
                              [] (const jam::String&, jam::Component& component)
                              {
-                                 getEVEView (component).applyToTextEditors ([] (jam::TextEditor& editor)
+                                 getEmptyView (component).applyToTextEditors ([] (jam::TextEditor& editor)
                                  {
                                      editor.setMode (map::EditorMode::open);
                                  });
@@ -671,24 +712,158 @@ void EVEView::registerCallbacks()
                              [] (const jam::String&, jam::Component& component)
                              {
                                  static constexpr int nextEntry { 1 };
-                                 setActiveGridStart (getEVEView (component).getGridStarts(), nextEntry);
+                                 setActiveGridStart (getEmptyView (component).getGridStarts(), nextEntry);
                              });
 
     registry->callbacks.add (commandId->get (map::CommandId::listUp),
                              [] (const jam::String&, jam::Component& component)
                              {
                                  static constexpr int previousEntry { -1 };
-                                 setActiveGridStart (getEVEView (component).getGridStarts(), previousEntry);
+                                 setActiveGridStart (getEmptyView (component).getGridStarts(), previousEntry);
                              });
 
     registry->callbacks.add (commandId->get (map::CommandId::finder),
                              [] (const jam::String&, jam::Component& component)
                              {
-                                 getEVEView (component).setFinderRequest ({}, jam::Strings::getView (Id::open.toString()));
+                                 getEmptyView (component).setFinderRequest ({}, jam::Strings::getView (Id::open.toString()));
                              });
 }
 
-void EVEView::initialiseView()
+static jam::String getActiveCommandLine (const jam::TextEditor& editor, int cursorLine)
+{
+    int promptLine { cursorLine };
+
+    while (promptLine > 0 and editor.getLine (promptLine).get<bool> (Id::isWrapped, false))
+        --promptLine;
+
+    int endPromptLine { cursorLine };
+
+    while (endPromptLine + 1 < editor.getNumLines() and editor.getLine (endPromptLine + 1).get<bool> (Id::isWrapped, false))
+        ++endPromptLine;
+
+    if (editor.getLine (promptLine).get<int64_t> (Id::prompt, jam::ReflowDocument::noPrompt) > 0)
+    {
+        const int commandStart { jam::findMaximum (0, editor.getLine (promptLine).get<int> (Id::commandStart, 0)) };
+        const auto& firstCells { editor.getCells (promptLine) };
+        jam::String commandLine { jam::ReflowDocument::getText (firstCells, { jam::findMinimum (commandStart, firstCells.size()), firstCells.size() }) };
+
+        for (int row { promptLine + 1 }; row <= endPromptLine; ++row)
+        {
+            const auto& rowCells { editor.getCells (row) };
+            commandLine += jam::ReflowDocument::getText (rowCells, { 0, rowCells.size() });
+        }
+
+        return commandLine;
+    }
+
+    return {};
+}
+
+static jam::File getDirectDirectoryTarget (std::string_view queryView, const jam::File& currentDirectory)
+{
+    static constexpr std::string_view homePrefix { "~/" };
+    static constexpr std::string_view homeBackslashPrefix { "~\\" };
+    static constexpr std::string_view homeOnly { "~" };
+
+    if (queryView.compare (homeOnly) == 0)
+        return jam::File::getUserHomeDirectory();
+
+    const bool isHomeForward { queryView.size() >= homePrefix.size() and queryView.substr (0, homePrefix.size()).compare (homePrefix) == 0 };
+    const bool isHomeBackslash { queryView.size() >= homeBackslashPrefix.size() and queryView.substr (0, homeBackslashPrefix.size()).compare (homeBackslashPrefix) == 0 };
+
+    if (isHomeForward or isHomeBackslash)
+        return jam::File::getUserHomeDirectory().getChildFile (queryView.substr (homePrefix.size()));
+
+    return currentDirectory.getChildFile (queryView);
+}
+
+static jam::File getDirectoryTarget (std::string_view queryView,
+                                     const jam::File& currentDirectory,
+                                     std::string_view shell,
+                                     std::string_view directoryCommand,
+                                     bool frecencyEnabled,
+                                     const EmptyTerminalProcessor& terminalProcessor)
+{
+    static constexpr std::string_view homePrefix { "~/" };
+    static constexpr std::string_view homeBackslashPrefix { "~\\" };
+    static constexpr std::string_view homeOnly { "~" };
+
+    const auto directTarget { getDirectDirectoryTarget (queryView, currentDirectory) };
+
+    if (directTarget.isDirectory() and ShellIntegration::hasSilentDirectorySwitch (shell, directoryCommand))
+        return directTarget;
+
+    if (not directTarget.isDirectory() and frecencyEnabled)
+    {
+        const bool isHome { queryView.compare (homeOnly) == 0 };
+        const bool isHomeRelative { (queryView.size() >= homePrefix.size() and queryView.substr (0, homePrefix.size()).compare (homePrefix) == 0)
+                                    or (queryView.size() >= homeBackslashPrefix.size() and queryView.substr (0, homeBackslashPrefix.size()).compare (homeBackslashPrefix) == 0) };
+        const bool isWindowsDrive { queryView.size() >= 2
+                                      and std::isalpha (static_cast<unsigned char> (queryView.front())) != 0
+                                      and queryView.at (1) == ':' };
+        const bool isFrecencyEligible { not isHome
+                                          and not isHomeRelative
+                                          and queryView.front() != '/'
+                                          and queryView.front() != '\\'
+                                          and queryView.front() != '.'
+                                          and not isWindowsDrive };
+
+        if (isFrecencyEligible)
+            return terminalProcessor.getFrecencyMatch (queryView, currentDirectory);
+    }
+
+    return {};
+}
+
+static jam::String getDirectorySwitchBytes (const jam::TextEditor& editor,
+                                            const jam::Properties& terminal,
+                                            const jam::StyleSheet& defaultStyle,
+                                            const EmptyTerminalProcessor& terminalProcessor)
+{
+    static constexpr std::string_view shellMetacharacters { ";&|$`<>\n\r*?[]()\"'" };
+    static constexpr std::string_view previousDir { "-" };
+
+    const bool frecencyEnabled { jam::PropertyConvert::toBool (editor.getStyle().getDisplayStyle (Id::frecency, jam::PropertyValue { true })) };
+    const auto cursor { jam::Cell::Point::unpack (jam::PropertyConvert::toInt (terminal.getProperty (Id::cursor))) };
+    const int cursorLine { editor.getTerminalCell (cursor).y };
+
+    if (cursorLine >= 0 and cursorLine < editor.getNumLines())
+    {
+        const auto trimmed { getActiveCommandLine (editor, cursorLine).trim() };
+        const auto configuredCommand { jam::PropertyConvert::toString (defaultStyle.getConfig (jam::Identifier::toType (Id::openWith)).getProperty (jam::Identifier::toType (Id::directory), jam::PropertyValue { Id::cd.toString() })) };
+        const jam::String directoryCommand { configuredCommand.isNotEmpty() ? configuredCommand : Id::cd.toString() };
+        const std::string_view trimmedView { trimmed };
+        const std::string_view commandView { directoryCommand };
+
+        if (trimmedView.size() > commandView.size()
+            and trimmedView.substr (0, commandView.size()).compare (commandView) == 0
+            and (trimmedView.at (commandView.size()) == ' ' or trimmedView.at (commandView.size()) == '\t'))
+        {
+            const auto query { jam::String { trimmedView.substr (commandView.size()) }.trim() };
+            const std::string_view queryView { query };
+
+            if (not queryView.empty()
+                and queryView.compare (previousDir) != 0
+                and queryView.find_first_of (shellMetacharacters) == std::string_view::npos)
+            {
+                const auto shell { jam::PropertyConvert::toString (terminal.getProperty (Id::shell)) };
+                const jam::File currentDirectory { ShellIntegration::getLocalFile (jam::PropertyConvert::toString (terminal.getProperty (Id::cwd))) };
+                const auto target { getDirectoryTarget (queryView, currentDirectory, shell, directoryCommand, frecencyEnabled, terminalProcessor) };
+
+                if (target.isDirectory() and not ShellIntegration::hasControlByte (target.getFullPathName()))
+                {
+                    jam::String bytes;
+                    ShellIntegration::appendDirectoryCommand (bytes, shell, directoryCommand, target.getFullPathName(), true);
+                    return bytes;
+                }
+            }
+        }
+    }
+
+    return {};
+}
+
+void EmptyView::initialiseView()
 {
     auto& terminalProcessor { getTerminalProcessor() };
     const auto terminal { getTerminalState() };
@@ -697,18 +872,38 @@ void EVEView::initialiseView()
 
     view = jam::ViewEditor::create<jam::MarkdownDocument> (model, terminalProcessor.userInterfaceGetters, terminalProcessor.chainEvents, files::viewLayout, viewBounds.getWidth(), viewBounds.getHeight());
     root.addAndMakeVisible (*view);
-    applyToTextEditors ([&terminalProcessor] (jam::TextEditor& editor)
+    applyToTextEditors ([this, &terminalProcessor] (jam::TextEditor& editor)
     {
+        EmptyStyle::registerStyle (editor.getStyle(), terminalProcessor);
         editor.bindToTerminal (terminalProcessor.terminalGetters);
+        editor.setKeyBytes ([this, &editor, &terminalProcessor] (const jam::KeyPress& key, const jam::Properties& terminal) -> jam::String
+        {
+            const bool frecencyEnabled { jam::PropertyConvert::toBool (editor.getStyle().getDisplayStyle (Id::frecency, jam::PropertyValue { true })) };
+
+            if ((frecencyEnabled or ShellIntegration::isShellIntegrated())
+                and key.getKeyCode() == jam::KeyPress::returnKey
+                and not key.getModifiers().isAnyModifierKeyDown()
+                and not jam::PropertyConvert::toBool (terminal.getProperty (Id::isRecording))
+                and not jam::PropertyConvert::toBool (terminal.getProperty (Id::alternateScreen))
+                and jam::PropertyConvert::toInt (terminal.getProperty (Id::numPrompts)) > 0)
+            {
+                const auto bytes { getDirectorySwitchBytes (editor, terminal, styleManager->getDefaultStyle(), terminalProcessor) };
+
+                if (bytes.isNotEmpty())
+                    return bytes;
+            }
+
+            return jam::TerminalKeyboard::map (key,
+                                               jam::PropertyConvert::toBool (terminal.getProperty (Id::applicationCursor)),
+                                               jam::PropertyConvert::toInt (terminal.getProperty (Id::keyboardFlags)));
+        });
     });
-    applyToChildren<jam::ImagePreviewComponent> (Id::imagePreviewComponent, [&terminalProcessor] (jam::ImagePreviewComponent& preview)
-    {
-        preview.bindToTerminal (terminalProcessor.terminalGetters);
-    });
+    if (const auto imagesState { getImagesState() }; imagesState.isValid() and imagesState.getNumChildren() > 0)
+        addImagePreview (imagesState);
     registerOpenMode();
 }
 
-void EVEView::registerOpenMode()
+void EmptyView::registerOpenMode()
 {
     applyToTextEditors ([this] (jam::TextEditor& editor)
     {
@@ -738,12 +933,12 @@ void EVEView::registerOpenMode()
     });
 }
 
-jam::Properties EVEView::getGridStarts() const
+jam::Properties EmptyView::getGridStarts() const
 {
     return getTerminalState().getChildWithName (jam::Identifier::toType (Id::gridStarts));
 }
 
-jam::Array<jam::CommandID> EVEView::getAllCommands() const
+jam::Array<jam::CommandID> EmptyView::getAllCommands() const
 {
     jam::Array<jam::CommandID> commands;
     jam::CommandManager::addCommands (commands, *commandId);
@@ -752,7 +947,7 @@ jam::Array<jam::CommandID> EVEView::getAllCommands() const
     return commands;
 }
 
-jam::CommandInfo EVEView::getCommandInfo (jam::CommandID commandID) const
+jam::CommandInfo EmptyView::getCommandInfo (jam::CommandID commandID) const
 {
     const auto name { commandId->get().contains (commandID) ? commandId->get (commandID)
                       : matrixCommandId->get().contains (commandID) ? matrixCommandId->get (commandID)
@@ -762,14 +957,14 @@ jam::CommandInfo EVEView::getCommandInfo (jam::CommandID commandID) const
     return result;
 }
 
-void EVEView::setScaling()
+void EmptyView::setScaling()
 {
     const auto terminal { getTerminalState() };
     setResizable (true, false);
     setSize (jam::PropertyConvert::toInt (terminal.getProperty (Id::width)), jam::PropertyConvert::toInt (terminal.getProperty (Id::height)));
 }
 
-void EVEView::setZoom (float newZoom)
+void EmptyView::setZoom (float newZoom)
 {
     static constexpr float minimumZoom { 0.25f };
     static constexpr float maximumZoom { 4.0f };
@@ -777,7 +972,7 @@ void EVEView::setZoom (float newZoom)
     getTerminalState().setProperty (Id::zoom, jam::PropertyValue { static_cast<double> (jam::clip (newZoom, minimumZoom, maximumZoom)) }, nullptr);
 }
 
-void EVEView::addCommands()
+void EmptyView::addCommands()
 {
     auto defaultKeys { jam::TextEditor::getDefaultKeys() };
     auto configKeys { styleManager->getDefaultStyle().getConfig (jam::Identifier::toType (Id::keys)) };
@@ -799,18 +994,18 @@ void EVEView::addCommands()
     setWantsKeyboardFocus (true);
 }
 
-void EVEView::fileChanged (const jam::File& file, jam::FileWatcher::Event event)
+void EmptyView::fileChanged (const jam::File& file, jam::FileWatcher::Event event)
 {
     jam::PluginEditor::fileChanged (file, event);
     addCommands();
 }
 
-jam::CommandTarget* EVEView::getNextCommandTarget()
+jam::CommandTarget* EmptyView::getNextCommandTarget()
 {
     return findParentComponentOfClass<jam::CommandTarget>();
 }
 
-bool EVEView::perform (const InvocationInfo& info)
+bool EmptyView::perform (const InvocationInfo& info)
 {
     const auto nameText { commandManager->getNameOfCommand (info.commandID) };
     const auto name { jam::Strings::getView (nameText) };
@@ -822,37 +1017,58 @@ bool EVEView::perform (const InvocationInfo& info)
     return isPerformed;
 }
 
-EVEProcessor& EVEView::getEVEProcessor() const
+EmptyProcessor& EmptyView::getEmptyProcessor() const
 {
-    return static_cast<EVEProcessor&> (model.processor);
+    return static_cast<EmptyProcessor&> (model.processor);
 }
 
-EVETerminalProcessor& EVEView::getTerminalProcessor() const
+EmptyTerminalProcessor& EmptyView::getTerminalProcessor() const
 {
-    return getEVEProcessor().getTerminalProcessor();
+    return getEmptyProcessor().getTerminalProcessor();
 }
 
-jam::Properties EVEView::getTerminalState() const
+jam::Properties EmptyView::getTerminalState() const
 {
     return model.getProperties().getChildWithName (jam::Identifier::toType (Id::terminal));
 }
 
-jam::Properties EVEView::getOrCreateMarkdownState() const
+jam::Properties EmptyView::getImagesState() const
+{
+    return model.getProperties().getChildWithName (jam::Identifier::toType (Id::view))
+                                .getChildWithProperty (Id::id, jam::PropertyValue { jam::String::toTag (Id::images) });
+}
+
+void EmptyView::addImagePreview (const jam::Properties& imagesState)
+{
+    if (imagePreview == nullptr)
+    {
+        const auto type { jam::Strings::getView (Id::imagePreviewComponent.toString()) };
+        imagePreview = registry->make.get (type);
+        jam::ViewManager::setConfig (registry.get(), imagePreview.get(), type, {});
+
+        auto* preview { static_cast<jam::ImagePreviewComponent*> (imagePreview.get()) };
+        preview->bindToTerminal (getTerminalProcessor().terminalGetters);
+        applyToTextEditors ([preview] (jam::TextEditor& editor) { preview->bindTo (&editor); });
+        preview->bindToImages (imagesState);
+    }
+}
+
+jam::Properties EmptyView::getOrCreateMarkdownState() const
 {
     return model.getOrCreateComponentState (jam::String::toTag (Id::markdown));
 }
 
-jam::Properties EVEView::getOrCreateFinderState() const
+jam::Properties EmptyView::getOrCreateFinderState() const
 {
     return getTerminalProcessor().getModel().getProperties().getOrCreateChildWithName (jam::Identifier::toType (Id::finder), nullptr);
 }
 
-void EVEView::clearHistory()
+void EmptyView::clearHistory()
 {
     getTerminalProcessor().clearHistory();
 }
 
-jam::String EVEView::getOpenCommand (const jam::File& file) const
+jam::String EmptyView::getOpenCommand (const jam::File& file) const
 {
     const auto table { styleManager->getDefaultStyle().getConfig (jam::Identifier::toType (Id::openWith)) };
     const auto extension { file.getFileExtension() };
@@ -862,7 +1078,7 @@ jam::String EVEView::getOpenCommand (const jam::File& file) const
     return jam::PropertyConvert::toString (table.getProperty (key, table.getProperty (jam::Identifier::toType (Id::any))));
 }
 
-void EVEView::openFile()
+void EmptyView::openFile()
 {
     const auto url { getUrl() };
 
@@ -872,7 +1088,7 @@ void EVEView::openFile()
         url.launchInDefaultBrowser();
 }
 
-void EVEView::openFile (const jam::File& file, const jam::Properties& terminal)
+void EmptyView::openFile (const jam::File& file, const jam::Properties& terminal)
 {
     const auto& path { file.getFullPathName() };
     const auto value { getOpenCommand (file) };
@@ -895,12 +1111,12 @@ void EVEView::openFile (const jam::File& file, const jam::Properties& terminal)
     }
 }
 
-jam::URL EVEView::getUrl() const
+jam::URL EmptyView::getUrl() const
 {
     return jam::URL { jam::PropertyConvert::toString (getTerminalState().getProperty (Id::url)) };
 }
 
-void EVEView::addMarkdown (jam::DocumentLoader::Job& job)
+void EmptyView::addMarkdown (jam::DocumentLoader::Job& job)
 {
     static constexpr int firstFocusOrder { 1 };
 
@@ -946,13 +1162,13 @@ void EVEView::addMarkdown (jam::DocumentLoader::Job& job)
     }
 }
 
-void EVEView::clearEphemerals()
+void EmptyView::clearEphemerals()
 {
     ephemerals.clear();
     ephemeralStyles.clear();
 }
 
-void EVEView::addFinder (const jam::File& directory)
+void EmptyView::addFinder (const jam::File& directory)
 {
     auto finderState { getOrCreateFinderState() };
     finderState.setProperty (Id::directory, directory.getFullPathName(), nullptr);
@@ -981,7 +1197,7 @@ void EVEView::addFinder (const jam::File& directory)
     setFinderMenu();
 }
 
-void EVEView::setFinderMenu()
+void EmptyView::setFinderMenu()
 {
     const auto finderState { getOrCreateFinderState() };
     const jam::File directory { jam::PropertyConvert::toString (finderState.getProperty (Id::directory)) };
@@ -996,7 +1212,7 @@ void EVEView::setFinderMenu()
     }
 }
 
-void EVEView::showMenu (jam::FinderComponent& finder)
+void EmptyView::showMenu (jam::FinderComponent& finder)
 {
     static constexpr int itemResultID { 1 };
     jam::Rectangle<int> caret;
@@ -1031,7 +1247,7 @@ void EVEView::showMenu (jam::FinderComponent& finder)
     finder.grabKeyboardFocus();
 }
 
-void EVEView::setFinderRequest (std::string_view arguments, std::string_view sink)
+void EmptyView::setFinderRequest (std::string_view arguments, std::string_view sink)
 {
     auto terminal { getTerminalState() };
     auto finder { getOrCreateFinderState() };
@@ -1050,10 +1266,10 @@ void EVEView::setFinderRequest (std::string_view arguments, std::string_view sin
     finder.setProperty (Id::sink, jam::String { sink }, nullptr);
     const auto requestedDirectory { jam::PropertyConvert::toString (finder.getProperty (finderRequest->get (static_cast<int> (map::FinderRequest::directory)))) };
 
-    terminal.setProperty (Id::finderDirectory, requestedDirectory.isNotEmpty() ? requestedDirectory : jam::URL { jam::PropertyConvert::toString (terminal.getProperty (Id::cwd)) }.getLocalFile().getFullPathName(), nullptr);
+    terminal.setProperty (Id::finderDirectory, requestedDirectory.isNotEmpty() ? requestedDirectory : ShellIntegration::getLocalFile (jam::PropertyConvert::toString (terminal.getProperty (Id::cwd))).getFullPathName(), nullptr);
 }
 
-void EVEView::dismissFinder()
+void EmptyView::dismissFinder()
 {
     if (jam::PropertyConvert::toString (getTerminalState().getProperty (Id::finderDirectory)).isNotEmpty())
     {
@@ -1066,7 +1282,7 @@ void EVEView::dismissFinder()
     }
 }
 
-void EVEView::invokeSink (jam::Properties finder)
+void EmptyView::invokeSink (jam::Properties finder)
 {
     const auto sink { jam::PropertyConvert::toString (finder.getProperty (Id::sink)) };
 
@@ -1092,7 +1308,7 @@ void EVEView::invokeSink (jam::Properties finder)
     getTerminalState().setProperty (Id::finderDirectory, jam::String {}, nullptr);
 }
 
-void EVEView::invokeCommand (const jam::Identifier& name)
+void EmptyView::invokeCommand (const jam::Identifier& name)
 {
     if (const auto* command { commandManager->getCommandForName (name) }; command != nullptr)
     {

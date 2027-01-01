@@ -36,10 +36,10 @@ set(CMAKE_JOB_POOL_PRECOMPILE_HEADER compile)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
 
-project(eve-cygwinPTY
+project(empty-cygwinPTY
     VERSION "0.0.1"
     LANGUAGES C CXX
-    DESCRIPTION "MSYS2 and Cygwin pty helper of EVE"
+    DESCRIPTION "MSYS2 and Cygwin pty helper of empty"
 )
 
 find_program(CAST_CCACHE ccache NO_CACHE REQUIRED)
@@ -373,7 +373,7 @@ message(STATUS "CAST: modules added from ${CMAKE_CURRENT_SOURCE_DIR}/../../jam")
 
 add_executable(${PROJECT_NAME})
 set_target_properties(${PROJECT_NAME} PROPERTIES
-    OUTPUT_NAME "eve-cygwinPTY"
+    OUTPUT_NAME "empty-cygwinPTY"
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS OFF
@@ -498,7 +498,7 @@ set(CAST_PACK_folder   "../Source/windows")
 set(CAST_PACK_format   "zip")
 set(CAST_PACK_platform "Windows")
 
-set(CAST_PACK_NAME "eve-cygwinPTY v${PROJECT_VERSION} ${CAST_PACK_platform}")
+set(CAST_PACK_NAME "empty-cygwinPTY v${PROJECT_VERSION} ${CAST_PACK_platform}")
 set(CAST_PACK_ARCHIVE "${CMAKE_SOURCE_DIR}/${CAST_PACK_folder}/${CAST_PACK_NAME}.${CAST_PACK_format}")
 
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD

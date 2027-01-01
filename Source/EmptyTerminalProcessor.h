@@ -1,17 +1,17 @@
 /**
- * @file EVETerminalProcessor.h
- * @brief `VirtualDevice`-clocked PTY and VT decoder chain backing EVE's hosted and standalone terminal views.
+ * @file EmptyTerminalProcessor.h
+ * @brief `VirtualDevice`-clocked PTY and VT decoder chain backing `empty`'s hosted and standalone terminal views.
  */
 #pragma once
 #include <jam.h>
 #include "generated/Generated.h"
 
 /**
- * @class EVETerminalProcessor
+ * @class EmptyTerminalProcessor
  * @brief Lock-free terminal processing chain bridging a platform `TerminalTTY` to `TerminalBuffer`, `Swap`, and `Model` state.
  *
  * @code{.cpp}
- * EVETerminalProcessor terminal { audioProcessor, audioModel };
+ * EmptyTerminalProcessor terminal { audioProcessor, audioModel };
  * terminal.prepare();
  * @endcode
  * `process()` runs the `jam::TerminalProcessor`. The processor decodes the TTY output into the rows of the buffer.
@@ -37,9 +37,10 @@
  * A winsize change calls `prepare()` from the processor. `prepare()` starts the clock only for a valid window size and an open TTY.
  * The lanes between the threads belong to the object: `input`, `commands`, `gridEvents`, `images` and `liveSlots`. Each worker receives its lane as an argument.
  */
-class EVETerminalProcessor
+class EmptyTerminalProcessor
     : private jam::SerialContext
     , private jam::AudioIODeviceCallback
+    , private jam::FileWatcher::Listener
 {
 public:
     /**
@@ -51,14 +52,14 @@ public:
      * @param processorToUse  Processor that owns this object. The object reads its wrapper type in profile builds.
      * @param modelToUse      Model that holds the bypass parameter and the history capacity.
      */
-    EVETerminalProcessor (jam::AudioProcessor& processorToUse, jam::AudioModel& modelToUse);
+    EmptyTerminalProcessor (jam::AudioProcessor& processorToUse, jam::AudioModel& modelToUse);
 
     /**
-     * @brief Cancels the pending update, because the update uses members that the destructor destroys before the base class.
+     * @brief Detaches `gitWatcher`, drains `gitPool`, and stops the `VirtualDevice` clock before members destroy.
      *
-     * The TTY destructor closes its session.
+     * `releaseResources()` cancels any pending async update while `swap` and `terminalModel` are still alive.
      */
-    ~EVETerminalProcessor() override;
+    ~EmptyTerminalProcessor() override;
 
     /** @brief Returns the terminal Model. A write to its tree runs on the message thread only. */
     jam::Model& getModel() noexcept;
@@ -86,9 +87,9 @@ public:
     void releaseResources();
 
     /**
-     * @brief Clears the terminal buffer with the clock stopped.
+     * @brief Stops the clock, flushes pending swap output, clears `terminalBuffer` and `prompts`, and restarts via `prepare()`.
      *
-     * The call runs the pending update before it clears the buffer. It ends with prepare(), which starts the clock again when the window size is valid and a TTY exists.
+     * @pre Call on the message thread.
      */
     void clearHistory();
 
@@ -130,6 +131,64 @@ public:
     void setGridEvents();
 
     /**
+     * @brief Returns the latest cached `jam::GitDocument` snapshot under a shared read lock.
+     * @return Current git status snapshot, or `nullptr` outside a git repository.
+     */
+    std::shared_ptr<const jam::GitDocument> getGitDocument() const;
+
+    /**
+     * @brief Replaces the cached `jam::GitDocument` snapshot and notifies `terminalModel` of a git status change.
+     * @param newDocument  Freshly parsed git status snapshot, or `nullptr` when leaving a repository.
+     */
+    void setGitDocument (std::shared_ptr<const jam::GitDocument> newDocument);
+
+    /**
+     * @brief Records or updates the current prompt entry under the `prompts` tree on the message thread.
+     *
+     * Captures `Id::prompt`, `Id::cwd`, `Id::exitStatus`, `Id::commandDurationMs`, and current git status fields.
+     * Prunes the oldest prompt entries once the child count exceeds `historyCapacity`.
+     *
+     * @pre Call on the message thread.
+     * @see setActivePromptGit, EmptyStyle::registerStyle
+     */
+    void setPromptSnapshot();
+
+    /**
+     * @brief Refreshes git branch and counter properties on the latest prompt snapshot after `gitPool` finishes.
+     *
+     * Keeps the active GUI prompt synchronised with asynchronous `jam::GitDocument::parseStatus()` completions.
+     *
+     * @pre Call on the message thread.
+     * @see setPromptSnapshot, setGitDocument
+     */
+    void setActivePromptGit();
+
+    /**
+     * @brief Updates `gitWatcher`, optionally records a frecency visit, and queues a git status job for @p directory.
+     *
+     * Runs when `OSC 7` updates `Id::cwd` to an existing local directory.
+     *
+     * @param directory          New working directory decoded from `OSC 7`.
+     * @param isFrecencyEnabled  When `true`, increments and ages @p directory in the user frecency cache file.
+     * @pre Call on the message thread.
+     * @see getFrecencyMatch
+     */
+    void setCurrentDirectory (const jam::File& directory, bool isFrecencyEnabled);
+
+    /**
+     * @brief Finds the highest-scoring existing directory in the frecency cache that matches @p query.
+     *
+     * Splits @p query on whitespace and matches tokens in order case-insensitively with the last token in the leaf name.
+     * Weights rank by recency and skips @p currentDirectory and deleted directories.
+     *
+     * @param query             Whitespace-separated search tokens typed after `cd`.
+     * @param currentDirectory  Current shell directory excluded from candidate results.
+     * @return                  Best matching directory on disk, or an empty `jam::File` when no match qualifies.
+     * @see setCurrentDirectory
+     */
+    jam::File getFrecencyMatch (std::string_view query, const jam::File& currentDirectory) const;
+
+    /**
      * @brief Copies the text of an image record to the system clipboard.
      *
      * The view calls it when the `clipboard` property changes.
@@ -139,13 +198,13 @@ public:
     void copyToClipboard (int64_t image);
 
     /**
-     * @brief Types an open command with a file path into the shell, then submits the line.
+     * @brief Formats @p command and @p path via `ShellIntegration::appendDirectoryCommand()` and queues it into `input`.
      *
-     * The line is the command, one space, the path quoted for the shell in the `shell` row of `terminalModel`, and a carriage return.
-     * The call sends the line through addInput().
+     * Emits the silent widget sequence when `ShellIntegration::hasSilentDirectorySwitch()` returns `true`.
+     * Otherwise sends the quoted command line terminated by carriage return.
      *
-     * @param command  Command text of the open command.
-     * @param path     Decoded file path to open.
+     * @param command  Command verb from `openWith`, such as `"cd"` or an editor executable.
+     * @param path     Decoded local filesystem path to pass to @p command.
      */
     void setOpenCommand (std::string_view command, std::string_view path);
 
@@ -233,6 +292,7 @@ private:
      * `autoWrap`, `originMode`, `insertMode`, `isWrapPending`, `mouseTracking`, `cursorShape`, `keyboardFlags`, `cursor`, `numPrompts`,
      * `activeLink`, `keyboardFlagsInactive`, `numKeyboardModesNormal`, `numKeyboardModesAlternate`, `savedCursorNormal` and `savedCursorAlternate`.
      * The `preview`, `title`, `foregroundProcess` and `cwd` events store the text.
+     * The `exitStatus` event stores the exit code and computes `commandDurationMs` from `commandStartMilliseconds`.
      * The `command` event writes a name that is not empty to `commands` through addToLane(), which then increments `numCommands`.
      * The `finderRequest` event writes the request to `finderRequests` the same way, and `numFinderRequests` counts it.
      * The call then runs registerImageEvents() and registerGridEvents().
@@ -243,6 +303,7 @@ private:
      * @brief Adds the clipboard event and the events that store 64-bit row values of the `terminal` tree of `terminalModel`.
      *
      * The `clipboard` event stores the image number in `pendingClipboard`. `handleAsyncUpdate()` then stores it in the `clipboard` row.
+     * Advancing `outputBlock` records `commandStartMilliseconds` and resets `commandDurationMs` to zero.
      * Each event of the list below stores its value under its key with `storeValue`. The events are
      * `previewBox`, `outputBlock`, `scrollingRegion`, `pen`, `savedPenNormal`, `savedPenAlternate`, `keyboardModesNormal`,
      * `keyboardModesAlternate`, `syncStart`, `firstLine`, `endLine`, `closedLine`, `lineIndex`, `firstImage`, `endImage` and `imageIndex`.
@@ -376,7 +437,7 @@ private:
      *
      * On Windows, the call gives a Cygwin TTY when getRuntime() finds the runtime next to @p program.
      * Otherwise the call gives a Windows console TTY, whose `setInputMode` and `setOutputMode` callbacks store the console modes in `terminalModel`. On other platforms, it gives a Unix TTY.
-     * When EVE_USING_REPLAY is set, the platform TTY is wrapped in a TerminalMemoryTTY.
+     * When EMPTY_USING_REPLAY is set, the platform TTY is wrapped in a TerminalMemoryTTY.
      * The readiness callback of the returned TTY clocks the device.
      *
      * @param program    Shell program. On Windows, the runtime is found only for an absolute path. An empty program gives the Windows console TTY.
@@ -415,7 +476,7 @@ private:
     jam::ByteFIFO input;///< Input lane from the view to the TTY.
     jam::ByteFIFO commands;///< Command names from the shell to the view.
     jam::ByteFIFO finderRequests;///< Finder requests from the shell to the view.
-    jam::ByteFIFO gridEvents;///< @brief Carries the grid events from handleAsyncUpdate() to setGridEvents().
+    jam::ByteFIFO gridEvents;///< Carries grid-start add and remove records from `handleAsyncUpdate()` to `setGridEvents()`.
     jam::ByteFIFO images;///< Lane of the image records from the decoder to the swap. The decoder writes it, and writePendingData() consumes it through the swap.
     jam::FIFO liveSlots { jam::Swap::numLiveSlots };///< Lane of the live slots. The decoder fills a slot through the swap, and the `liveSlots` getter hands the lane to the reader, which takes a ready slot.
     const std::array<jam::Identifier, 2> gridEventTypes { Id::gridStart, Id::removedGridStart };    ///< The two identifiers select the list update of each index. The position of each identifier is the index that its event writes to `gridEvents`. Index 0 appends a grid start. Index 1 removes the grid start at a line.
@@ -431,6 +492,67 @@ private:
     };///< Clock of the chain. This object is its callback.
     std::unique_ptr<jam::TerminalTTY> tty;///< Pseudo terminal of the shell. It is empty until openTTY() opens a session, and it is empty again when the open fails. It is destroyed with this object, and its destructor closes the session.
     jam::SerialContext::Work ttyResize;///< Work that sets the TTY window size on the device context. prepare() opens it when the TTY opens, and it stays open until this object is destroyed. The private prepare(winsize, historyCapacity) submits it. Its callback reads the winsize row of state.
+    /**
+     * @brief Triggers a background git status refresh when a watched repository file changes.
+     * @param file   File reported by `gitWatcher`.
+     * @param event  Filesystem event type.
+     */
+    void fileChanged (const jam::File& file, jam::FileWatcher::Event event) override;
 
-    JAM_DECLARE_NON_COPYABLE (EVETerminalProcessor)
+    /**
+     * @brief Queues one background `jam::GitDocument::parseStatus()` job on `gitPool` for @p directory.
+     * @param directory  Directory inside or outside a git work tree.
+     */
+    void addGitStatusJob (const jam::File& directory);
+    /**
+     * @brief Rebinds `gitWatcher` when @p directory enters a different git work tree, or resets it outside git.
+     *
+     * Watches both the work-tree root and its `.git` metadata directory so index, `HEAD`, and file edits trigger refreshes.
+     *
+     * @param directory  Active working directory resolved through `jam::GitConfig::getTopLevelDirectory()`.
+     */
+    void setGitWatcher (const jam::File& directory);
+
+    /**
+     * @brief Writes or clears `branch`, `numAhead`, `numBehind`, `numModified`, and `gitState` on @p prompt.
+     *
+     * Populates git properties when @p directory lies inside the cached `gitDocument` work tree, and removes them otherwise.
+     *
+     * @param prompt     Prompt snapshot child under `Id::prompts`.
+     * @param directory  Working directory recorded for @p prompt.
+     */
+    void setPromptGit (jam::Properties& prompt, const jam::File& directory);
+
+#if JAM_USING_PROFILER
+    /**
+     * @brief Opens the PTY configured by the `## profiler` table of the active `scout` manifest.
+     *
+     * @param maximumPeriodMilliseconds  Maximum readiness poll period in milliseconds.
+     * @param winsize                    Initial terminal grid and pixel dimensions.
+     * @param directory                  Unpacked shell-integration directory for Windows Cygwin PTY helpers.
+     * @return                           Tuple of `(isOpen, shellProgram, startDirectory)`.
+     */
+    std::tuple<bool, jam::String, jam::File> openProfilerTTY (double maximumPeriodMilliseconds, jam::TerminalWinsize winsize, const jam::File& directory);
+#endif
+
+    /**
+     * @brief Opens the configured interactive shell with shell-integration arguments and Windows fallbacks.
+     *
+     * Starts in the restored `Id::cwd` directory in plugin wrappers or `ShellIntegration::getStartDirectory()` in standalone mode.
+     * Tries `powershell.exe` and `cmd.exe` on Windows when the primary shell fails, storing the missing path in `Id::shellNotFound`.
+     *
+     * @param maximumPeriodMilliseconds  Maximum readiness poll period in milliseconds.
+     * @param winsize                    Initial terminal grid and pixel dimensions.
+     * @param directory                  Directory holding deployed shell-integration scripts.
+     * @return                           Tuple of `(isOpen, runningShellProgram, startDirectory)`.
+     */
+    std::tuple<bool, jam::String, jam::File> openInteractiveTTY (double maximumPeriodMilliseconds, jam::TerminalWinsize winsize, const jam::File& directory);
+    std::atomic<int64_t> commandStartMilliseconds { 0 }; ///< Monotonic timestamp in milliseconds when the active command began, or zero when idle.
+    jam::File watchedWorkTree;                           ///< Work tree root currently watched by `gitWatcher`.
+    jam::File watchedDirectory;                          ///< Latest working directory passed to `setCurrentDirectory()`.
+    mutable jam::ReadWriteLock gitLock;                  ///< Synchronizes concurrent reads and updates of `gitDocument`.
+    std::shared_ptr<const jam::GitDocument> gitDocument; ///< Latest immutable git status snapshot for `watchedWorkTree`.
+    jam::ThreadPool gitPool { 1 };                       ///< Single-worker background pool serializing `GitDocument::parseStatus()` refreshes.
+    std::unique_ptr<jam::FileWatcher> gitWatcher;        ///< Watches the active repository metadata for index and ref updates.
+    JAM_DECLARE_NON_COPYABLE (EmptyTerminalProcessor)
 };

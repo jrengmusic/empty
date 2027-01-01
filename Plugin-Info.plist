@@ -18,19 +18,19 @@
 <plist version="1.0">
 <dict>
 <key>CFBundleExecutable</key>
-<string>EVE</string>
+<string>empty</string>
 <key>CFBundleIdentifier</key>
 <string>${CAST_BUNDLE_ID}</string>
 <key>CFBundleName</key>
-<string>EVE</string>
+<string>empty</string>
 <key>CFBundleDisplayName</key>
-<string>EVE</string>
+<string>empty</string>
 <key>CFBundlePackageType</key>
 <string>BNDL</string>
 <key>CFBundleSignature</key>
 <string>????</string>
 <key>CFBundleIconFile</key>
-<string>EVE.icns</string>
+<string>empty.icns</string>
 <key>CFBundleShortVersionString</key>
 <string>0.0.1</string>
 <key>CFBundleVersion</key>

@@ -36,6 +36,51 @@
 
 ## SPRINT HISTORY
 
+## Sprint: empty Native Terminal, GUI Prompt, Style Parity, Cygwin PTY Exit, Adversary Audit, and Doxygen Pass ✅
+
+**Date:** 2027-01-01
+**Duration:** multi-session.
+
+### Agents Participated
+- CONDUCTOR (main session, agy): Built and executed `PLAN-empty-native-terminal.md`, `PLAN-gui-prompt-and-frecency.md`, `PLAN-selectable-prompt-and-listing-text.md`, and `jam/PLAN-blessed-shared-object.md`; debugged `SharedObject`, `StyleManager`, standalone glass/resize, and `empty-cygwinPTY` exit; validated all 83 adversary findings via Design by Contract Filter; updated `jam/modules.md` (`C1`); logged sprint.
+- ORACLE (Telecaster Web | Gemini | 2027-01-01): Audited 6 code-mode adversary slices (`ADVERSARY-empty-native-terminal.md`, 83 findings `F1`–`F83`).
+- CONDUCTOR (Telecaster): Executed the post-audit Doxygen pass across all 33 hand-authored headers in `eve`, `jam`, and `end`, and verified zero Doxygen warnings via `ninja -C Builds/Debug doxygen` in `eve` and `end`.
+- Engineer: Implemented the `EVE` to `empty` rename, GUI-layer `EmptyStyle` prompt and listing materialisation, `cd` frecency and silent switch, `jam::GitConfig`/`jam::IgnoreRules`/`jam::GitDocument::parseStatus`, `jam::SharedObject`/`jam::Properties` simplification, `Component::sendStyleChanged`, `Session` `shellExit` exit handling, and all 71 resolved adversary findings; deleted 4 completed plans and `ADVERSARY-empty-native-terminal.md`.
+- Librarian: Verified `msys2-3.5.4` `msys_dll_init()` `incyg` blocking `waitpid` hang (`dcrt0.cc`, `wait.cc`, `sigproc.cc`), `_P_OVERLAY` `exec` `dwProcessId` ordering (`spawn.cc`, `external.cc`), `setsid()` `close_ctty()` (`syscalls.cc`), and `FD_CLOEXEC` (`fhandler/pty.cc`).
+- Housekeeper (`caroline`): UMI discovery, read-only `git-status` evidence, and `lane: "git"` `commit-push` across `jam`, `eve`, and `end`.
+- Instrumentalist (`caroline`): `whatdbg` live exit/shutdown traces and post-audit `cast cast/spell.md --debug` build (exit 0, 0 errors, 0 warnings).
+
+### Files Modified (46 audit-resolved + sprint scope across eve, jam, and end)
+- `D:/Poems/dev/eve/Source/EmptyProcessor.{h,cpp}`, `EmptyTerminalProcessor.{h,cpp}`, `EmptyStyle.{h,cpp}`, `EmptyView.{h,cpp}`, `ShellIntegration.{h,cpp}` — Renamed `EVE` to `empty`, moved native prompt and `ls` enrichment to selectable `TextEditor` / `ReflowDocument` lines via `EmptyStyle`, added `cd` frecency and silent `cd` switch (`\x1b[2000~`), unified `isFileUri`, and resolved `F1`–`F11`, `F13`–`F17`, `F21`–`F29`.
+- `D:/Poems/dev/eve/cygwinPTY/Source/Runtime.{h,cpp}`, `Session.{h,cpp}`, `Main.cpp` — Replaced deadlocking `waitpid` pthread with event-driven `jam::SerialContext::Source shellExit` (`CW_CYGWIN_PID_TO_WINPID` `exec` re-arming via `openShellExit`), `FD_CLOEXEC`, `setpgid`/`setsid`/`waitpid(..., WNOHANG)`, and resolved `F39`–`F42`, `F45`–`F47`.
+- `D:/Poems/dev/eve/Source/layout/`, `Source/shell/`, `cast/`, `project-info.md`, `README.md`, `AGENTS.md`, `SPEC.md`, `PLAN-Grand-Scheme.md` — Renamed product metadata, icons, `gfx` theme rules, shell hooks, and synced docs (`F30`–`F37`).
+- `D:/Poems/dev/jam/jam_core/`, `jam_data_structures/`, `jam_document/`, `jam_events/`, `jam_git/`, `jam_graphics/`, `jam_gui_basics/`, `jam_audio_processors/`, `jam_terminal/`, `jam_tui/`, `modules.md` — Simplified `SharedObject`/`Properties`, added `GitConfig` (`F72`, `F73`, `F80`), `IgnoreRules` (`F70`, `F79`, `F81`), `GitDocument::parseStatus` (`F69`, `F74`–`F78`), `Component::sendStyleChanged`, `StyleSheet::registerDocument`, `TextEditor` selectable materialisation (`F49`–`F51`), `TerminalBuffer::Slot` (`F66`), `TerminalProcessor::setPromptStartAfterScroll` (`F62`), Windows resize/glass and `stopLoop()` fixes, `ConsoleView` migration (`F48`), and `modules.md` registration (`C1`).
+- `D:/Poems/dev/end/Source/plugins/Nexus.{h,cpp}`, `cast/identifiers.md`, `Source/generated/Identifiers.{h,cpp}`, `README.md`, `ARCHITECTURE.md`, `SPEC.md` — Renamed hosted plugin identity from `EVE` to `empty` (`F38`).
+- Completed plans deleted (`F37`): `eve/PLAN-empty-native-terminal.md`, `eve/PLAN-gui-prompt-and-frecency.md`, `eve/PLAN-selectable-prompt-and-listing-text.md`, `jam/PLAN-blessed-shared-object.md`.
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+
+### Problems Solved
+- **Native GUI prompt and `ls` enrichment (`EmptyStyle`):** Replaced shell round-trip prompts with stateless GUI-layer `StyleSheet::registerDocument` materialisation so prompt headers, prefixes, and `ls` icons/git badges are ordinary selectable `TextEditor` text.
+- **Virgin-machine `cd` frecency and silent `cd`:** Stored ranked directory frecency in `~/.cache/empty/frecency` via atomic `File::replaceWithData` and wired `_em_cd` (`\x1b[2000~<path>\a`) with in-place `OSC 7` refresh.
+- **Standalone Windows exit and `exec` preservation (`cygwinPTY/Source/Session.cpp`):** Replaced blocking `waitpid` pthread (blocked under `msys_dll_init()` `incyg`) with `jam::SerialContext::Source shellExit`, `openShellExit()` re-arming across `_P_OVERLAY` `exec`, `FD_CLOEXEC`, `releaseTerminal()`, and `MessageManagerNative_windows::stopLoop()` `wakeUp()`.
+- **Standalone resize and glass surface (`jam_ComponentPeer_windows.cpp`, `jam_PluginEditor.cpp`):** Removed nested `WS_CHILD` `HWND` and gated `WS_THICKFRAME`/`DefWindowProcW` resize checks on `hasNativeFrame`.
+- **Adversary audit and Doxygen pass:** Resolved 71 of 83 findings plus `C1` (`jam/modules.md`), rejected 12 with code citations (`F12`, `F18`, `F19`, `F20`, `F43`, `F44`, `F55`, `F57`, `F64`, `F65`, `F68`, `F83`), verified clean `cast cast/spell.md --debug` build (0 errors, 0 warnings), and completed Doxygen across all 33 hand-authored headers with 0 warnings in `eve` and `end`.
+
+### State for Continuation
+- None — sprint fully closed, nothing open.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- `DEBT-20261105T000000` — Windows runtime verification of WIC `em preview` and Windows keyboard focus (unchanged).
+
+---
+
 ## Sprint: Cygwin PTY Exec Session, Overlapped Write Isolation, Debug/Release Isolation, Audit, and Doxygen Pass ✅
 
 **Date:** 2026-12-30
@@ -272,86 +317,3 @@ jam (17):
 
 ### Debts Deferred
 - `DEBT-20261105T000000`: Windows runtime test of the image preview (unchanged).
-
----
-
-## Sprint: Message-Thread State, TERMINAL Prefix Keys, Adversary Audit, Finder Modes, and Doxygen Pass ✅
-
-**Date:** 2026-12-22
-**Duration:** several sessions. The start time is not recorded.
-**Scope (ARCHITECT):** `PLAN-terminal-prefix-keys.md` (locked, 14 steps). Then `/adversary` on this sprint and the sprint before it, and the correction of its findings. Then the runtime reports of the finder and of the config error. Then: *"[] /audit [] fix audit findings, design by /contract [] build hygiene [] comprehensive doxygen pass, but not with housekeeper. i want YOU, CONDUCTOR to do it. [...] [] update PLAN/TODO jam-clean-room-juce [] /log commit and push"*
-
-### Agents Participated
-- CONDUCTOR: the plan, the briefs, the read of each Engineer change and of each finding, 1 to 2 line fixes, the root documents, the JAM plan and tracker, all doxygen blocks of the last pass, this log.
-- Engineer: PLAN Steps 1 to 14, the adversary fixes, the runtime fixes, and the audit fixes in three groups (Vulkan; updater, layout and markdown; finder).
-- Auditor: one pre-plan review, the adversary slices, and the post-code slices of the last `/audit`.
-- ORACLE (adversary session): findings F1 to F315. CONDUCTOR added C1 and C2 in the resolving session.
-- Housekeeper (`caroline --mcp`): git evidence and the commits. In the adversary session, also drafts of doxygen blocks.
-- Instrumentalist (`caroline --mcp`): Debug and Release builds, `whatdbg` traces, one `scout` profile.
-
-### Files Modified (325 total)
-eve (51):
-- `CLAUDE.md`, `README.md`, `SPEC.md`, `DEBT.md`, `PLAN-eve-juce-free.md`, `PLAN-finder-0-tracker.md`, `PLAN-terminal-prefix-keys.md`: the text agrees with the code. Two SPEC statements about the finder are corrected to the code.
-- `project-info.md`, `cast/{cmake.cast,files.md,identifiers.md,signing.cast,spell.md}`: rows without a reader removed; property lists, bundle identifier, version resource.
-- `Source/{EVEProcessor,EVETerminalProcessor,EVEView,ShellIntegration,TerminalMemoryTTY}.{h,cpp}`, `Source/EVEStandaloneApp.cpp`: state on the message thread, key defaults from tables, finder modes, class documentation.
-- `Source/layout/{component,default-eve,parameters}.md`, `Source/shell/bash_integration.bash`: key rows with the column `layer`, finder mode rows, shell hooks.
-- `cygwinPTY/*`: a short write runs again on the message thread. `cygwinPTY/cast/.cast-format` is deleted.
-- `CMakeLists.txt`, `{AU,Plugin,Standalone}-Info.plist`, `EVE.rc`, `moduleinfo.json`, `Source/generated/*`: generated by `cast`.
-- `benchmark/preview-markdown-sample{,-samples,-report}.md`: `scout` manifest of a markdown preview in the finder, and its output.
-- `carol/SPRINT-LOG.md`.
-
-jam (274):
-- `PLAN-jam-clean-room-juce.md`, `TODO-jam-clean-room-juce.md`: state of Steps 41, 45 and 46. The text of `GeometryKey` in Step 41 item 5 now says exact keys, not quantized buckets.
-- `modules.md`, `cast/{code.cast,jam.cast,core.md,finder.md,graphics.md,gui_basics.md,markdown.md,mermaid.md,spell.md}`, `generated/*`: module rows, plugin and bundle blocks, the `textEditorKeys` table, table texts.
-- `jam_events`: `callAsync` and `callSync` report a function that cannot run. A lock-free queue holds the triggered `AsyncUpdater` objects. The Linux loop has its own file.
-- `jam_audio_processors`, `jam_plugin_client`: the wrapper moves each host save and load to the message thread. The AAX chunk is saved one time for each thread. VST2 gesture callbacks. One Objective-C view factory name for each plugin. One plugin metadata object.
-- `jam_gui_basics`: `CommandManager` owns the merge of default rows and config rows. The Windows `StyleWindow` moved to `native/`.
-- `jam_vulkan`, `jam_graphics`: one frame path with a fence wait after the present. Exact `GeometryKey`. One transparency stack for each `Recording`. `VulkanFrameSlot`, `VulkanFramePacket`, `VBlankDevice` and `GraphicsProcessor` are deleted. Synthetic bold and the Windows glyph rasterizer backend.
-- `jam_finder`, `jam_fuzzy`: finder modes from the host, sourced lists, the hidden filter in the walk, preview documents from a snapshot.
-- `jam_markdown`, `jam_markdown_graphics`: the writer keeps references, code spans and link titles. A preview message lays out 32 lines.
-- `jam_core`, `jam_data_structures`, `jam_document`, `jam_dsp`, `jam_audio_devices`, `jam_audio_formats`, `jam_audio_utils`, `jam_gui_extra`, `jam_js`, `jam_midi_ci`, `jam_osc`, `jam_pdf`, `jam_terminal`, `jam_tui`, `jam_video`: FIFO bodies in one `.cpp`, thread and pool lifetime, deflate codec, use sites, and header documentation.
-
-Outside the two repositories, not committed by this sprint:
-- `archetype/{plugin,plugin-only}/init.cast` (not a git repository) and `sandbox/{archetype-plugin,archetype-plugin-only}/cast/spell.md`: new form of the `bundle` block.
-- `sandbox/engineer/{cast/cmake.cast,project-info.md}`: `CAST_MODULE_PATH`.
-
-### Alignment Check
-- [x] BLESSED principles followed
-- [x] NAMES.md adhered
-- [x] MANIFESTO.md principles applied
-- [x] The Debug build after the last doxygen edit has 0 errors and 0 warnings. The four formats linked (Standalone, VST, VST3, AU).
-- [x] The doxygen target of JAM and EVE prints no warning.
-- [ ] No Release build ran after the finder, search bar, config, finder mode and audit fixes.
-
-### Problems Solved
-- **State save on a host thread** (item 1 of the last entry). The wrapper runs each save and each load on the message thread. `jam::Properties` keeps the contract of a value tree: message thread only. Raw parameter values stay readable from any thread.
-- **Short write to a full pty** (item 2 of the last entry). `Session` triggers its update again until all bytes are written.
-- **ImageIO error at launch.** The image loader asks `ImageFileFormat::findImageFormatForStream` before it gives bytes to ImageIO. An SVG does not reach ImageIO.
-- **`ctrl+v` in a TUI program.** In TERMINAL mode the key goes to the program. The prefix layer opens NORMAL (`escape`), VISUAL (`v`), V-LINE (`V`) and V-BLOCK (`ctrl+v`). The rows come from one table, and `display.md` overrides each one.
-- **Adversary audit.** F1 to F315, C1 and C2 are resolved. Rejected with a read: F5, F6, F186, F191, F200, F211, F227, F228, F249.
-- **Blank finder window, and the `endRenderPass` stack.** The geometry cache closed the render pass and did not always open it again. It now ends the pass, adds the geometry, then always resumes the pass. A list item that starts with a colon also stopped the preview parse.
-- **Slow search bar.** An adversary fix (F57) made each wake of the message loop visit every live updater. The queue of triggered updaters replaces that list. The longest layout of one preview block falls from 31.6 ms to 7.6 ms, and the total layout falls from 289.9 ms to 104 ms (Release profile).
-- **Config error at each start.** The saved state of the standalone put the old message back, and the default writer dropped headings without text. The message now comes from the config files. The written default parses. The disk file always wins.
-- **Finder modes.** The finder opens in the fuzzy mode. `escape` goes to the finder mode, `i` goes back, and a second `escape` closes. `cmd+w` has no finder row. The component names no mode: the host gives the pane of each mode.
-- **Last `/audit`.** Vulkan: the fence wait after the present, a swapchain that `resize()` marks stale, cache keys that hold the stroke, joint, end cap and dash, and the correct render pass inside a transparency layer. Updater: an atomic take, and an autorelease pool for each dispatch. Markdown: shared cell text and column widths. Finder: the hidden filter in the walk, and a snapshot of the folder documents. Rejected: the deletion of the `dismiss` command.
-- **Doxygen pass.** CONDUCTOR wrote it in eight batches: why, when, how, thread rules, and an example for each class. Text that described JAM by its JUCE history is removed. JUCE names stay only in interop code and in alias descriptions.
-
-### State for Continuation
-- **1.** The runtime test of `PLAN-terminal-prefix-keys.md` (`## Tests`, line 343) is open. The keys `escape` and `i` of the finder modes are not tested with a real keyboard.
-- **2.** `PLAN-eve-juce-free.md` Step 46 is open: a saved JUCE DAW session, the plugin validators, the DAW matrix, gates G4 to G8. After the report, check the Step 46 line in `jam/TODO-jam-clean-room-juce.md`.
-- **3.** The MoltenVK `endFrame` crash on a vim exit with the status bar visible is not traced. The fence wait after the present is a candidate cause.
-- **4.** No Windows build ran. The Windows branches of F114, F121, F192, F195, F209, F210, F214, F224, F232 and F239 are correct by read only. The archive in `Source/windows` is dated 2026-11-24, and the build on Windows replaces it.
-- **5.** `~/.config/end/eve/display.md` has the old `## keys` table without the column `layer`, and its version is equal to the default. A Release build reports it until the file is deleted.
-- **6.** The installed AU, VST and VST3 are from the Release build before the fixes of the finder, the config and the last `/audit`. Restart a host before a test of a new build.
-- **7.** `~PreviewPane` waits for a running parse. A finder that closes during a parse holds the message thread for the rest of that parse.
-- **8.** `jam/TODO-jam-clean-room-juce.md` keeps the off-thread VBlank pipeline open. It needs a new plan.
-- **9.** Under END, the prefix layer has its own rows in `keys.md`, and `end` is not changed (Stage 9).
-- **10.** The `jam` commit also holds work of a parallel session: `jam_core/native/jam_Network_mac.mm` and `jam_events/native/jam_MountedVolumeListChangeDetector_mac.mm`. Both compile in the last build. This sprint did not audit them.
-- **11.** A future host can use the finder for other lists, for example a picker of nvim through the terminal protocol. The component contract is ready. The host is not built.
-
-### Debts Paid
-- None
-
-### Debts Deferred
-- `DEBT-20261105T000000`: Windows runtime test of the image preview (unchanged).
-

@@ -15,7 +15,7 @@
 ********************************************************************************/
 
 {
-  "Name": "EVE",
+  "Name": "empty",
   "Version": "0.0.1",
   "Factory Info": {
     "Vendor": "JRENG",
@@ -29,9 +29,9 @@
   },
   "Classes": [
     {
-      "CID": "ABCDEF019182FAEB4A524E474556452E",
+      "CID": "ABCDEF019182FAEB4A524E47656D7074",
       "Category": "Audio Module Class",
-      "Name": "EVE",
+      "Name": "empty",
       "Vendor": "JRENG",
       "Version": "0.0.1",
       "SDKVersion": "VST 3.8.0",

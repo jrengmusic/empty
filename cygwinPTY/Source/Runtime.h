@@ -1,83 +1,106 @@
+/**
+ * @file Runtime.h
+ * @brief Dynamic POSIX symbol table and ABI records for Cygwin and MSYS2 runtime DLLs on Windows.
+ */
 #pragma once
 #include <jam.h>
 
 /**
- * @brief Window size that the session fills from jam::TerminalWinsize.
+ * @struct Winsize
+ * @brief Terminal grid and pixel dimensions matching the POSIX `struct winsize` ABI of Cygwin and MSYS2.
  *
- * The session passes it to openpty and to the window size ioctl.
- * The members follow the order of Session::getWinsize.
+ * `empty-cygwinPTY` builds with MSVC and cannot include Cygwin system headers.
+ * `Session` unpacks `jam::TerminalWinsize` into `Winsize` for `Runtime::openpty` and `Runtime::ioctl`.
+ *
+ * @see Session
  */
 struct Winsize
 {
-    unsigned short rows;        ///< Terminal height in cell rows.
-    unsigned short cols;        ///< Terminal width in cell columns.
+    unsigned short rows;        ///< Terminal height in character cell rows.
+    unsigned short cols;        ///< Terminal width in character cell columns.
     unsigned short pixelWidth;  ///< Viewport width in physical pixels.
     unsigned short pixelHeight; ///< Viewport height in physical pixels.
 };
 
 /**
- * @brief Descriptor and event masks of one poll call.
+ * @struct Pollfd
+ * @brief File descriptor and event bitmasks matching the POSIX `struct pollfd` ABI of Cygwin and MSYS2.
  *
- * The layout mirrors the runtime record struct pollfd. The session fills it for the master descriptor and passes it to poll.
+ * `Session` passes `Pollfd` to `Runtime::poll` to wait on the PTY master without Cygwin headers.
+ *
+ * @see Runtime::poll
  */
 struct Pollfd
 {
-    int descriptor;             ///< Descriptor to wait on.
-    short requestedEvents;      ///< Events to wait for.
-    short returnedEvents;       ///< Events that the runtime reports.
+    int descriptor;        ///< POSIX file descriptor that `Runtime::poll` monitors.
+    short requestedEvents; ///< Bitmask of readiness events that the caller requests.
+    short returnedEvents;  ///< Bitmask of readiness events that the runtime reports.
 };
 
 /**
- * @brief Loads a Cygwin or MSYS2 runtime DLL and binds the POSIX functions that the helper calls.
+ * @class Runtime
+ * @brief Dynamically loads `msys-2.0.dll` or `cygwin1.dll` and binds the POSIX entry points for `Session`.
  *
- * Each function pointer stays null when the library does not open or does not export the function.
- * isLoaded() tells whether every pointer is bound.
+ * Native MSVC binaries cannot link Cygwin or MSYS2 import libraries because CRT startup and signal tables conflict.
+ * `Runtime` opens the DLL at run time, runs `msys_dll_init` or `cygwin_dll_init`, and binds each required symbol.
+ *
+ * Construct one `Runtime` per `empty-cygwinPTY` process and check `isLoaded()` before constructing `Session`.
+ * Keep `Runtime` alive until `Session` destruction finishes.
+ *
+ * @code{.cpp}
+ * const Runtime runtime { jam::File { "C:/msys64/usr/bin/msys-2.0.dll" } };
+ *
+ * if (runtime.isLoaded())
+ * {
+ *     Session session { runtime, sizeHandle, packedWinsize, bufferSize, arguments };
+ * }
+ * @endcode
+ *
+ * @see Session, jam::DynamicLibrary
  */
 class Runtime
 {
 public:
     /**
-     * @brief Opens the runtime file as a library, and binds its functions.
+     * @brief Opens @p file, runs its Cygwin or MSYS2 initialiser, and resolves every function pointer.
      *
-     * The call runs the msys or cygwin initialiser of the library first, when the library has one.
+     * Any missing export leaves its pointer at `nullptr`, so `isLoaded()` returns `false`.
      *
-     * @param file  Runtime DLL to load.
+     * @param file  Absolute path to `msys-2.0.dll` or `cygwin1.dll`.
      */
     explicit Runtime (const jam::File& file);
 
     /**
-     * @brief Tells whether every function pointer is bound.
+     * @brief Reports whether the runtime DLL opened and every required function pointer resolved.
      *
-     * @return `true` when all functions of the runtime are bound.
+     * Check `isLoaded()` before calling any function pointer on this instance.
+     *
+     * @return `true` when every function pointer member is non-null; `false` otherwise.
      */
     bool isLoaded() const noexcept;
 
-    /**
-     * @brief Opens a pseudo terminal pair, sized by the start size of the session.
-     *
-     * The session passes the size that it received at construction as the start size of the pair.
-     */
-    int (*openpty) (int*, int*, char*, const void*, const Winsize*) { nullptr };   ///< Binds `openpty`, which opens a pseudo terminal pair with a start size.
-    int (*ioctl) (int, int, ...) { nullptr };   ///< Binds `ioctl`, which sets the controlling terminal and the window size of a pseudo terminal.
-    int64_t (*read) (int, void*, size_t) { nullptr };   ///< Binds `read`, which reads from a file descriptor.
-    int64_t (*write) (int, const void*, size_t) { nullptr };   ///< Binds `write`, which writes to a file descriptor.
-    int (*close) (int) { nullptr };   ///< Binds `close`, which closes a file descriptor.
-    int (*dup) (int) { nullptr };   ///< Binds `dup`, which duplicates a file descriptor.
-    int (*dup2) (int, int) { nullptr };   ///< Binds `dup2`, which duplicates a file descriptor onto a given number.
-    int (*spawnv) (int, const char*, const char* const*) { nullptr };   ///< Binds `spawnv`, which starts a program from an argument vector.
-    int (*kill) (int, int) { nullptr };   ///< Binds `kill`, which sends a signal to a process.
-    void (*(*signal) (int, void (*) (int))) (int) { nullptr };   ///< Binds `signal`, which sets the action for a signal.
-    int (*setpgid) (int, int) { nullptr };   ///< Binds `setpgid`, which sets the process group of a process.
-    int (*tcsetpgrp) (int, int) { nullptr };   ///< Binds `tcsetpgrp`, which sets the foreground process group of a terminal.
-    int (*setsid) () { nullptr };   ///< Binds `setsid`, which creates a session for the calling process.
-    int (*waitpid) (int, int*, int) { nullptr };   ///< Binds `waitpid`, which tracks the Cygwin PID across `exec` until the shell exits and reaps it.
-    int (*pthreadCreate) (void**, const void*, void* (*) (void*), void*) { nullptr };   ///< Binds `pthread_create`, which starts a thread.
-    int (*pthreadJoin) (void*, void**) { nullptr };   ///< Binds `pthread_join`, which waits for a thread to end.
-    int (*poll) (Pollfd*, unsigned int, int) { nullptr };   ///< Binds `poll`, which waits until a descriptor is ready.
-    int* (*errorNumber) () { nullptr };   ///< Binds `__errno`, which gives the address of the error number of the calling thread. The member is named errorNumber, because the MSVC CRT defines errno as a macro.
-    uintptr_t (*getOsfhandle) (int) { nullptr };   ///< Binds `_get_osfhandle`, which gives the Windows handle of a descriptor. The session uses it to get the pipe that the master reads.
+    int (*openpty) (int*, int*, char*, const void*, const Winsize*) { nullptr }; ///< Binds `openpty` to allocate a master and slave PTY pair with initial `Winsize`.
+    int (*ioctl) (int, int, ...) { nullptr };                                    ///< Binds `ioctl` to set the controlling terminal, non-blocking mode, and window size.
+    int (*fcntl) (int, int, ...) { nullptr };                                    ///< Binds `fcntl` to set `FD_CLOEXEC` on master, slave, and saved stdio descriptors.
+    int64_t (*read) (int, void*, size_t) { nullptr };                            ///< Binds `read` to drain slave output and terminal echo from the PTY master.
+    int64_t (*write) (int, const void*, size_t) { nullptr };                     ///< Binds `write` to forward host stdin bytes to the PTY master.
+    int (*close) (int) { nullptr };                                              ///< Binds `close` to release POSIX file descriptors inside the runtime.
+    int (*dup) (int) { nullptr };                                                ///< Binds `dup` to save helper stdio descriptors around `spawnv`.
+    int (*dup2) (int, int) { nullptr };                                           ///< Binds `dup2` to bind the PTY slave onto standard descriptors `0..2` for `spawnv`.
+    int (*spawnv) (int, const char*, const char* const*) { nullptr };            ///< Binds `spawnv` to start the shell process without `fork`.
+    int (*kill) (int, int) { nullptr };                                          ///< Binds `kill` to send `SIGHUP`, `SIGWINCH`, and `SIGKILL` to the shell.
+    void (*(*signal) (int, void (*) (int))) (int) { nullptr };                   ///< Binds `signal` to ignore terminal job-control signals in the helper process.
+    int (*setpgid) (int, int) { nullptr };                                       ///< Binds `setpgid` to assign the shell process group and detach on exit.
+    int (*tcsetpgrp) (int, int) { nullptr };                                     ///< Binds `tcsetpgrp` to assign foreground terminal control to the shell group.
+    int (*setsid) () { nullptr };                                                ///< Binds `setsid` to detach the helper from its controlling PTY on shell exit.
+    uintptr_t (*cygwinInternal) (int, ...) { nullptr };                          ///< Binds `cygwin_internal` to map Cygwin PIDs to Win32 PIDs across `exec`.
+    int (*waitpid) (int, int*, int) { nullptr };                                 ///< Binds `waitpid` to reap the exited shell without blocking during terminal release.
+    int (*pthreadCreate) (void**, const void*, void* (*) (void*), void*) { nullptr }; ///< Binds `pthread_create` to run the master poll loop on a runtime pthread.
+    int (*pthreadJoin) (void*, void**) { nullptr };                              ///< Binds `pthread_join` to join the master reader pthread during teardown.
+    int (*poll) (Pollfd*, unsigned int, int) { nullptr };                        ///< Binds `poll` to wait until the PTY master descriptor has data.
+    int* (*errorNumber) () { nullptr };                                          ///< Binds `__errno` to read thread-local `errno` without hitting MSVC's `errno` macro.
+    uintptr_t (*getOsfhandle) (int) { nullptr };                                 ///< Binds `_get_osfhandle` to get the Win32 pipe handle of the PTY master.
 
 private:
-    /** @brief The loaded runtime DLL. It stays open while the object lives. */
-    jam::DynamicLibrary library;
+    jam::DynamicLibrary library; ///< Owns the loaded runtime DLL handle for the lifetime of `Runtime`.
 };

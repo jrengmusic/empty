@@ -75,6 +75,18 @@ extern const jam::Identifier defaultMsysRuntime;
 extern const jam::Identifier defaultCygwinRuntime;
 extern const jam::Identifier powershellProgram;
 extern const jam::Identifier commandPromptProgram;
+extern const jam::Identifier commandDurationMs;
+extern const jam::Identifier numGitUpdates;
+extern const jam::Identifier align;
+extern const jam::Identifier lsIcons;
+extern const jam::Identifier lsGit;
+extern const jam::Identifier transientPrompt;
+extern const jam::Identifier promptPath;
+extern const jam::Identifier promptDuration;
+extern const jam::Identifier cd;
+extern const jam::Identifier frecency;
+extern const jam::Identifier prompts;
+extern const jam::Identifier lastVisited;
 
 /**______________________________END OF NAMESPACE______________________________*/
 }// namespace Id
@@ -83,7 +95,7 @@ namespace map
 /*_____________________________________________________________________________*/
 
 /**
- * @brief EVE command-id to command-name map.
+ * @brief empty command-id to command-name map.
  *
  * Maps each command-id ordinal to the command name a config `keys` row uses.
  * The key is the jam::CommandID; the value is the row key.

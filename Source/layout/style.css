@@ -9,6 +9,7 @@
     --carbon: #333435;
     --mattWhite: #FEFFD2;
     --blueBikini: #00C8D8;
+    --frostbite: #B3F9F5;
     --paleSky: #BAFFFD;
     --dreamlessSleep: #121212;
     --preciousPersimmon: #FC704C;
@@ -76,6 +77,34 @@
     --TreeView--oddItemsColourId: var(--blank);
     --TreeView--evenItemsColourId: var(--blank);
     --TreeView--linesColourId: var(--blank);
+    --FileIcon--folderColourId: var(--caribbeanBlue);
+    --FileIcon--defaultColourId: var(--steam);
+    --FileIcon--binaryColourId: var(--mediterranea);
+    --FileIcon--codeColourId: var(--dolphin);
+    --FileIcon--headerColourId: var(--lagoon);
+    --FileIcon--markdownColourId: var(--paleSky);
+    --FileIcon--webColourId: var(--preciousPersimmon);
+    --FileIcon--dataColourId: var(--silkStar);
+    --FileIcon--shellColourId: var(--gentleCold);
+    --FileIcon--gitColourId: var(--preciousPersimmon);
+    --FileIcon--mediaColourId: var(--lagoon);
+    --FileIcon--archiveColourId: var(--silkStar);
+    --FileIcon--configColourId: var(--tranquiliTeal);
+    --FileIcon--lockColourId: var(--mediterranea);
+    --FileIcon--symlinkColourId: var(--paradiso);
+    --FileIcon--executableColourId: var(--gentleCold);
+    --Prompt--frameColourId: var(--mediterranea);
+    --Prompt--rootColourId: var(--mediterranea);
+    --Prompt--pathColourId: var(--frostbite);
+    --Prompt--folderColourId: var(--silkStar);
+    --Prompt--homeColourId: var(--blueBikini);
+    --Prompt--statusOkColourId: var(--gentleCold);
+    --Prompt--statusErrorColourId: var(--preciousPersimmon);
+    --Prompt--durationColourId: var(--silkStar);
+    --Prompt--gitCleanColourId: var(--paradiso);
+    --Prompt--gitDirtyColourId: var(--preciousPersimmon);
+    --Prompt--gitAheadColourId: var(--mediterranea);
+    --Prompt--transientColourId: var(--mediterranea);
     --Ansi--colour0ColourId: var(--bunker);
     --Ansi--colour1ColourId: var(--preciousPersimmon);
     --Ansi--colour2ColourId: var(--gentleCold);
@@ -1510,6 +1539,19 @@
     --Console--statusCells: 2;
     --Window--titleBarHeight: 26;
     --Window--buttonInset: 2;
+}
+
+.icons {
+    home: "\eb06";
+    root: "\f292";
+    gitBranch: "\e725";
+    promptTransient: "\e285";
+    promptFolder: "\f114";
+    promptDirty: "\25cf";
+    folder: "\f07b";
+    folderOpen: "\f07c";
+    folderConfig: "\e5fc";
+    folderGit: "\e5fb";
 }
 
 @font-face {

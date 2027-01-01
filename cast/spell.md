@@ -31,7 +31,7 @@
 | @AUInfoPlist         | ../AU-Info.plist                       |          |
 | @PluginInfoPlist     | ../Plugin-Info.plist                   |          |
 | @StandaloneInfoPlist | ../Standalone-Info.plist               |          |
-| @VersionResource     | ../EVE.rc                              |          |
+| @VersionResource     | ../empty.rc                            |          |
 +----------------------+----------------------------------------+----------+
 
 ## headers

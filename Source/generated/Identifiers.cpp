@@ -64,13 +64,25 @@ namespace Id
     const jam::Identifier failShellExited       { "shell exited" };
     const jam::Identifier failShellNotFound     { "shell not found: " };
     const jam::Identifier shellVariable         { "SHELL" };
-    const jam::Identifier cacheName             { "eve" };
+    const jam::Identifier cacheName             { "empty" };
     const jam::Identifier defaultShell          { "/bin/zsh" };
     const jam::Identifier defaultShellWindows   { "C:/msys64/usr/bin/zsh.exe -l" };
     const jam::Identifier defaultMsysRuntime    { "C:/msys64/usr/bin/msys-2.0.dll" };
     const jam::Identifier defaultCygwinRuntime  { "C:/cygwin64/bin/cygwin1.dll" };
     const jam::Identifier powershellProgram     { "powershell.exe" };
     const jam::Identifier commandPromptProgram  { "cmd.exe" };
+    const jam::Identifier commandDurationMs     { "commandDurationMs" };
+    const jam::Identifier numGitUpdates         { "numGitUpdates" };
+    const jam::Identifier align                 { "align" };
+    const jam::Identifier lsIcons               { "lsIcons" };
+    const jam::Identifier lsGit                 { "lsGit" };
+    const jam::Identifier transientPrompt       { "transientPrompt" };
+    const jam::Identifier promptPath            { "promptPath" };
+    const jam::Identifier promptDuration        { "promptDuration" };
+    const jam::Identifier cd                    { "cd" };
+    const jam::Identifier frecency              { "frecency" };
+    const jam::Identifier prompts               { "prompts" };
+    const jam::Identifier lastVisited           { "lastVisited" };
 
 /**______________________________END OF NAMESPACE______________________________*/
 }// namespace Id

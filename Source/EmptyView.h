@@ -1,24 +1,35 @@
+/**
+ * @file EmptyView.h
+ * @brief `jam::PluginEditor` composing the terminal `TextEditor`, `EmptyStyle`, inline image overlay, markdown reader, and finder.
+ */
 #pragma once
 #include "generated/Generated.h"
-#include "EVETerminalProcessor.h"
-#include "EVEProcessor.h"
+#include "EmptyTerminalProcessor.h"
+#include "EmptyProcessor.h"
 
 /**
- * @class EVEView
- * @brief Plugin editor of EVE: the terminal view, the markdown components and the finder.
+ * @class EmptyView
+ * @brief Plugin editor of `empty`: terminal viewport, GUI prompt/listing style, ephemeral image preview, markdown panel, and finder.
  *
- * The view is built from the markdown view layout.
- * The view shows the `jam::TextEditor` of the terminal, and it binds the editor to the terminal processor.
- * The view runs the commands that the shell writes through the command FIFO of the terminal processor.
- * A markdown component shows the documents of a markdown file over the terminal. The `markdownFile` property of the terminal tree
- * names the file. `documentLoader` reads and parses it on a worker thread, and the component appears when the documents are ready, so
- * a long file does not stop the terminal. The component is removed when the property is empty.
- * A finder shows the files of a directory in a popup, with a search bar. It is added when the `finderDirectory` property of the terminal tree names a directory, and it is removed when that property is empty.
+ * Builds its component tree from `component.md`, registers `EmptyStyle::registerStyle()`, and intercepts `cd` `Return` keys
+ * on each terminal `jam::TextEditor` for silent `\x1b[2000~` and frecency directory switches. Manages three on-demand
+ * overlays so idle terminals pay zero extra component cost:
+ * - `imagePreview`: created only while the `images` state tree holds active inline image placements.
+ * - Markdown panel: parsed off-thread by `documentLoader` while `Id::markdownFile` is non-empty.
+ * - `FinderComponent`: shown in a popup menu at the prompt row while `Id::finderDirectory` is non-empty.
+ *
+ * `EmptyProcessor::createEditor()` constructs `EmptyView` on the message thread.
+ *
+ * @code{.cpp}
+ * auto editor { std::make_unique<EmptyView> (model, layout, processor) };
+ * @endcode
  *
  * @par Thread contract
- * **MESSAGE THREAD** — all methods.
+ * **MESSAGE THREAD** — call every method on the message thread.
+ *
+ * @see EmptyProcessor, EmptyTerminalProcessor, EmptyStyle
  */
-class EVEView
+class EmptyView
     : public jam::PluginEditor
     , public jam::ComponentBoundsConstrainer
     , public jam::FileDragAndDropTarget
@@ -32,14 +43,14 @@ public:
      *
      * @param newModel                 Model that holds the state of the editor.
      * @param newLayout                Layout documents of the editor.
-     * @param processorToConnectTo     Processor that owns the editor. It must be an `EVEProcessor`.
+     * @param processorToConnectTo     Processor that owns the editor. It must be an `EmptyProcessor`.
      */
-    EVEView (jam::AudioModel& newModel,
+    EmptyView (jam::AudioModel& newModel,
              jam::PluginEditorLayout& newLayout,
              jam::AudioProcessor& processorToConnectTo);
 
     /** @brief Stops the key listener of the root before the members are destroyed. */
-    ~EVEView() override;
+    ~EmptyView() override;
 
     /**
      * @brief Lays out the view.
@@ -165,6 +176,26 @@ private:
      * @param property  Property that changed.
      */
     void propertyChanged (jam::Properties& tree, const jam::Identifier& property) override;
+    /**
+     * @brief Opens the inline image preview when a child image record is added to the `images` tree.
+     * @param parent  Parent tree receiving @p child.
+     * @param child   Newly added child tree.
+     */
+    void childAdded (jam::Properties& parent, jam::Properties& child) override;
+
+    /**
+     * @brief Dismisses the inline image preview when the last child is removed from the `images` tree.
+     * @param parent  Parent tree that lost @p child.
+     * @param child   Removed child tree.
+     * @param index   Previous index of @p child in @p parent.
+     */
+    void childRemoved (jam::Properties& parent, jam::Properties& child, int index) override;
+
+    /**
+     * @brief Resets and rebuilds `imagePreview` after a state restore redirects the model tree.
+     * @param tree  Root state tree after redirection.
+     */
+    void propertiesRedirected (jam::Properties& tree) override;
 
     /**
      * @brief Loads the styles from the resources and the settings, then sets the appearance of the model on the default style.
@@ -176,10 +207,9 @@ private:
     void initialiseRegistry() override;
 
     /**
-     * @brief Builds the view from the markdown view layout and the getters and events of the terminal processor, adds the view, and registers EVE's `open` mode.
+     * @brief Builds the layout tree, binds `EmptyStyle` and `cd`/frecency key interception to each `TextEditor`, and registers `open` mode.
      *
-     * The bounds come from jam::ViewEditor::getViewBounds, applied to the `width` and `height` rows of the terminal tree and the `zoom` row.
-     * resized() uses the same function. The view is built with that explicit size.
+     * Restores `imagePreview` when `getImagesState()` already holds children, and sizes `view` through `jam::ViewEditor::getViewBounds()`.
      */
     void initialiseView() override;
 
@@ -239,19 +269,19 @@ private:
      * @param component  Root of the editor. The cast is not checked.
      * @return The view.
      */
-    static EVEView& getEVEView (jam::Component& component);
+    static EmptyView& getEmptyView (jam::Component& component);
 
     /**
      * @brief Adds the registry callbacks of the UI scale, the commands, the message, and the history capacity.
      *
      * The UI scale callback runs resized(). The open file command runs openFile().
      * The markdown command writes the path of the URL to the `markdownFile` row of the terminal tree.
-     * The dismiss command writes an empty `markdownFile` row.
+     * The dismiss command clears `markdownFile` when open, or invokes `StandardCommandIDs::quit` otherwise.
      * The zoomIn command adds the `zoomStep` of the display sheet to the zoom row, and the zoomOut command subtracts it, both through setZoom().
      * The zoomReset command sets the zoom row to 1.0 through setZoom().
      * The message callback shows the message of the message component state when its text is not empty.
      * The history capacity callback shows the history-cleared message box and runs clearHistory().
-     * The `open`, `listDown`, and `listUp` callbacks enter `open` mode and step `Id::activeGridStart` through the `gridStarts` tree.
+     * The `open`, `listDown`, `listUp`, and `finder` callbacks drive `open` link-hint mode and the `ctrl+f` fuzzy finder.
      */
     void registerCallbacks();
 
@@ -413,13 +443,13 @@ private:
     }
 
     /**
-     * @brief Returns the processor that owns the editor, cast to `EVEProcessor`.
+     * @brief Returns the processor that owns the editor, cast to `EmptyProcessor`.
      *
-     * The cast is static. The constructor requires that the owner processor is an `EVEProcessor`.
+     * The cast is static. The constructor requires that the owner processor is an `EmptyProcessor`.
      *
-     * @return The `EVEProcessor` of the editor.
+     * @return The `EmptyProcessor` of the editor.
      */
-    EVEProcessor& getEVEProcessor() const;
+    EmptyProcessor& getEmptyProcessor() const;
 
     /**
      * @brief Returns the `terminal` child of the model state.
@@ -430,6 +460,26 @@ private:
      * @return The `terminal` tree of the model.
      */
     jam::Properties getTerminalState() const;
+    /**
+     * @brief Returns the `images` component state tree under the `view` subtree of `model`.
+     *
+     * Lets `childAdded()`, `childRemoved()`, `propertiesRedirected()`, and `initialiseView()` track active inline
+     * images without keeping a permanent `ImagePreviewComponent` alive when no images exist.
+     *
+     * @return The `images` component state tree, or an invalid `jam::Properties` when absent.
+     * @see addImagePreview
+     */
+    jam::Properties getImagesState() const;
+
+    /**
+     * @brief Creates `imagePreview` on demand from `registry` and binds it to terminal getters, text editors, and @p imagesState.
+     *
+     * Does nothing when `imagePreview` already exists; `childRemoved()` destroys `imagePreview` when the last child leaves.
+     *
+     * @param imagesState  Valid `images` state tree holding active image placement children.
+     * @see getImagesState
+     */
+    void addImagePreview (const jam::Properties& imagesState);
 
     /** @brief Returns the component state of the markdown component. Its `mode` property exists only while a markdown component is open. */
     jam::Properties getOrCreateMarkdownState() const;
@@ -437,10 +487,10 @@ private:
     jam::Properties getOrCreateFinderState() const;
 
     /**
-     * @brief Returns the terminal processor of the owner EVEProcessor.
+     * @brief Returns the terminal processor of the owner EmptyProcessor.
      * @return The terminal processor.
      */
-    EVETerminalProcessor& getTerminalProcessor() const;
+    EmptyTerminalProcessor& getTerminalProcessor() const;
 
     /**
      * @brief Invokes the command of the command manager with a name on each text editor of the view.
@@ -454,17 +504,14 @@ private:
     /**
      * @brief Adds the handlers of the `terminal` tree properties to `terminalEvents`.
      *
-     * The `numCommands` handler runs the commands of the command FIFO through invokeCommand().
-     * The `numGridEvents` and `firstLine` handlers run setGridEvents() of the terminal processor.
-     * The `clipboard` handler copies the image record that the property names to the system clipboard.
-     * The `shellExited` handler shows the `Id::failShellExited` message when the property is true, then invokes the quit command of the command manager.
-     * The `zoom` handler sets the zoom of the view and lays it out again.
-     * The `width` handler sets the width of the view and keeps its height.
-     * The `height` handler sets the height of the view and keeps its width.
-     * The `markdownFile` handler starts the load of the file through `documentLoader` when the property is not empty. The current view stays
-     * until addMarkdown() shows the result. An empty property clears the ephemeral components and their styles, removes the `mode` property of
-     * the markdown state, and gives the focus back to the root when the view held it.
-     * When `JAM_USING_PROFILER` is set, the `numPrompts` handler repaints the view when the count is 1, and it sets the `Id::promptPainted` callback of the processor.
+     * The `numCommands` and `numFinderRequests` handlers drain their FIFOs into `invokeCommand()` and `setFinderRequest()`.
+     * The `numGridEvents` and `firstLine` handlers run `setGridEvents()` on the terminal processor.
+     * The `numGitUpdates`, `cwd`, `numPrompts`, and `isRecording` handlers run `TextEditor::setLayout()` to refresh GUI prompts and listings.
+     * The `clipboard` handler copies the named image record to the system clipboard.
+     * The `shellExited` handler shows `Id::failShellExited` and invokes `StandardCommandIDs::quit`; `shellNotFound` shows the fallback notice.
+     * The `zoom`, `width`, and `height` handlers update viewport scale and editor dimensions.
+     * The `markdownFile` and `finderDirectory` handlers manage the off-thread markdown reader and popup `FinderComponent`.
+     * When `JAM_USING_PROFILER` is set, the first `numPrompts` event forces an immediate repaint and fires `Id::promptPainted`.
      */
     void registerTerminalEvents();
 
@@ -476,7 +523,7 @@ private:
      */
     void registerFinderEvents();
 
-    /** @brief Registers EVE's `open` mode and status bar colour on each `jam::TextEditor` of the view. */
+    /** @brief Registers `empty`'s `open` link-hint mode and status-bar colour on each `jam::TextEditor` of the view. */
     void registerOpenMode();
 
     /** @brief Returns the `gridStarts` child tree of the terminal state. */
@@ -519,9 +566,11 @@ private:
     /** @brief Ephemeral components of the view, such as the markdown components. Each is owned here. */
     jam::Owner<jam::Component> ephemerals;
 
+    std::unique_ptr<jam::Component> imagePreview; ///< Ephemeral `jam::ImagePreviewComponent` alive only while `getImagesState()` has children.
+
     /** @brief Reads and parses the file of the `markdownFile` row off the message thread. It is the last member, so its destructor stops the load before the components and the styles are destroyed. */
     jam::DocumentLoader documentLoader { [this] (jam::DocumentLoader::Job& job) { addMarkdown (job); } };
 
     //==============================================================================
-    JAM_DECLARE_NON_COPYABLE (EVEView)
+    JAM_DECLARE_NON_COPYABLE (EmptyView)
 };

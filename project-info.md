@@ -1,4 +1,4 @@
-# EVE Metadata
+# empty Metadata
 
 ## index
 
@@ -7,13 +7,13 @@
 +===================+==================================================+
 | @char             | const char* const                                |
 +-------------------+--------------------------------------------------+
-| @productName      | EVE                                              |
+| @productName      | empty                                            |
 +-------------------+--------------------------------------------------+
 | @companyName      | JRENG                                            |
 +-------------------+--------------------------------------------------+
 | @legalCompanyName | Jubilant Research of Eclectic Novelty Generation |
 +-------------------+--------------------------------------------------+
-| @bundleIdentifier | com.jreng.EVE                                    |
+| @bundleIdentifier | com.jreng.empty                                  |
 +-------------------+--------------------------------------------------+
 | @versionString    | 0.0.1                                            |
 +-------------------+--------------------------------------------------+
@@ -21,7 +21,7 @@
 +-------------------+--------------------------------------------------+
 | @category         | Fx                                               |
 +-------------------+--------------------------------------------------+
-| @vst3ClassId      | ABCDEF019182FAEB4A524E474556452E                 |
+| @vst3ClassId      | ABCDEF019182FAEB4A524E47656D7074                 |
 +-------------------+--------------------------------------------------+
 | @module-path      | ${CMAKE_CURRENT_SOURCE_DIR}/../jam               |
 +-------------------+--------------------------------------------------+
@@ -81,7 +81,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
 | msvcRuntime                 | `MultiThreaded$<$<CONFIG:Debug>:Debug>`           | MSVC runtime library selection              |
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
-| projectDescription          | EVE Audio Plugin                                  | Project description                         |
+| projectDescription          | empty Audio Plugin                                | Project description                         |
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
 | modulePath                  | @module-path                                      | Module root                                 |
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
@@ -95,9 +95,9 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
 | plistFile                   | ${CMAKE_CURRENT_SOURCE_DIR}/Standalone-Info.plist | Standalone Info.plist path                  |
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
-| winIconFile                 | EVE.ico                                           | Windows icon file name                      |
+| winIconFile                 | empty.ico                                         | Windows icon file name                      |
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
-| resourceFile                | ${CMAKE_CURRENT_SOURCE_DIR}/EVE.rc                | Windows version resource path               |
+| resourceFile                | ${CMAKE_CURRENT_SOURCE_DIR}/empty.rc              | Windows version resource path               |
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
 | fileVersion                 | 0,0,1,0                                           | Windows file and product version            |
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
@@ -149,7 +149,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +--------------+---------+---------------------------------------------------------------------------------------------------------------------------------+
 | standalone   | cmake   | -S . -B Builds/Release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCAST_SIGN=ON -UCMAKE_OSX_ARCHITECTURES -DCAST_PLUGIN_FORMAT=       |
 +--------------+---------+---------------------------------------------------------------------------------------------------------------------------------+
-| standalone   | ninja   | -C Builds/Release EVE_Standalone                                                                                                |
+| standalone   | ninja   | -C Builds/Release empty_Standalone                                                                                              |
 +--------------+---------+---------------------------------------------------------------------------------------------------------------------------------+
 | vst          | cmake   | -P cygwinPtyBundle.cmake                                                                                                        |
 +--------------+---------+---------------------------------------------------------------------------------------------------------------------------------+
@@ -302,6 +302,8 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | @module-path | jam_events            | jam_core                                                                                                                  | Clean-room MessageManager, Timer, MessageUpdater, ChangeBroadcaster, and IPC                                                           |
 | @module-path | jam_data_structures   | jam_core jam_events                                                                                                       | Properties management and data model utilities — model, parameters                                                                     |
 | @module-path | jam_document          | jam_core                                                                                                                  | Universal line break and reflow over jam::Document (UAX #14)                                                                           |
+| @module-path | jam_cryptography      | jam_core                                                                                                                  | Clean-room cryptographic digests (SHA-1, SHA-256)                                                                                      |
+| @module-path | jam_git               | jam_core jam_cryptography                                                                                                 | Git index, ignore rules, and worktree status                                                                                           |
 | @module-path | jam_web               | jam_core                                                                                                                  | HTML authored-subset and CSS Syntax Level 3 subset tokenizers and parsers                                                              |
 | @module-path | jam_style             | jam_core                                                                                                                  | JAM Style — colour, font, icon and metric ids                                                                                          |
 | @module-path | jam_audio_basics      | jam_core                                                                                                                  | JAM Audio Basics                                                                                                                       |
@@ -330,13 +332,13 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
 | name                    | value                               | description                                                                 |
 +=========================+=====================================+=============================================================================+
-| processorHeader         | Source/EVEProcessor.h               | jam::AudioProcessor plugin entry class declaration                          |
+| processorHeader         | Source/EmptyProcessor.h             | jam::AudioProcessor plugin entry class declaration                          |
 +-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
-| processorSource         | Source/EVEProcessor.cpp             | jam::AudioProcessor plugin entry, state serialization, createPluginFilter   |
+| processorSource         | Source/EmptyProcessor.cpp           | jam::AudioProcessor plugin entry, state serialization, createPluginFilter   |
 +-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
-| terminalProcessorHeader | Source/EVETerminalProcessor.h       | Terminal processor class declaration                                        |
+| terminalProcessorHeader | Source/EmptyTerminalProcessor.h     | Terminal processor class declaration                                        |
 +-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
-| terminalProcessorSource | Source/EVETerminalProcessor.cpp     | Terminal processor chain: clock, shell, engine ring, history and live lanes |
+| terminalProcessorSource | Source/EmptyTerminalProcessor.cpp   | Terminal processor chain: clock, shell, engine ring, history and live lanes |
 +-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
 | terminalMemoryTTYHeader | Source/TerminalMemoryTTY.h          | Replay TTY class declaration                                                |
 +-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
@@ -346,9 +348,13 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
 | shellIntegrationSource  | Source/ShellIntegration.cpp         | Shell integration: scripts, start directory, shell arguments, environment   |
 +-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
-| viewHeader              | Source/EVEView.h                    | Plugin editor class declaration, jam::PluginEditor                          |
+| emptyStyleHeader        | Source/EmptyStyle.h                 | Stateless prompt and listing style registration                             |
 +-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
-| viewSource              | Source/EVEView.cpp                  | Plugin editor — theme, component registry and view construction             |
+| emptyStyleSource        | Source/EmptyStyle.cpp               | Prompt and listing draw-run materialisation on StyleSheet                   |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| viewHeader              | Source/EmptyView.h                  | Plugin editor class declaration, jam::PluginEditor                          |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| viewSource              | Source/EmptyView.cpp                | Plugin editor — theme, component registry and view construction             |
 +-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
 | identifiersSource       | Source/generated/Identifiers.cpp    | Product identifier vocabulary definitions                                   |
 +-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
@@ -374,7 +380,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +---------------------+---------------------------------------------------------------+---------------------------------------------+
 | jamUsingProfiler    | `$<$<BOOL:${CAST_PROFILE}>:JAM_USING_PROFILER=1>`             | Profiler zones, profile builds only         |
 +---------------------+---------------------------------------------------------------+---------------------------------------------+
-| eveUsingReplay      | `$<$<BOOL:${CAST_REPLAY}>:EVE_USING_REPLAY=1>`                | Replay TTY, replay builds only              |
+| emptyUsingReplay    | `$<$<BOOL:${CAST_REPLAY}>:EMPTY_USING_REPLAY=1>`              | Replay TTY, replay builds only              |
 +---------------------+---------------------------------------------------------------+---------------------------------------------+
 
 ## include
@@ -440,7 +446,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | vst3ClassId        | @vst3ClassId      |
 | category           | @category         |
 | manufacturerCode   | 0x4a524e47u       |
-| pluginCode         | 0x4556452eu       |
+| pluginCode         | 0x656d7074u       |
 | isSynth            | false             |
 | wantsMidiInput     | false             |
 | producesMidiOutput | false             |
@@ -481,7 +487,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | productName     | @productName        |
 | factoryFunction | JamAudioUnitFactory |
 | manufacturer    | JRNG                |
-| subtype         | EVE.                |
+| subtype         | empt                |
 | auType          | aufx                |
 | auVersion       | 1                   |
 | sandboxSafe     | false               |
@@ -498,7 +504,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | CFBundleDisplayName        | string | @productName      | Bundle display name    |
 | CFBundlePackageType        | string | BNDL              | Bundle package type    |
 | CFBundleSignature          | string | ????              | Bundle signature       |
-| CFBundleIconFile           | string | EVE.icns          | Bundle icon file       |
+| CFBundleIconFile           | string | empty.icns        | Bundle icon file       |
 | CFBundleShortVersionString | string | @versionString    | Short version string   |
 | CFBundleVersion            | string | @versionString    | Build version string   |
 | NSHumanReadableCopyright   | string | @companyCopyright | Copyright notice       |
@@ -514,7 +520,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | CFBundleDisplayName        | string | @productName      | Bundle display name    |
 | CFBundlePackageType        | string | APPL              | Bundle package type    |
 | CFBundleSignature          | string | ????              | Bundle signature       |
-| CFBundleIconFile           | string | EVE.icns          | Bundle icon file       |
+| CFBundleIconFile           | string | empty.icns        | Bundle icon file       |
 | CFBundleShortVersionString | string | @versionString    | Short version string   |
 | CFBundleVersion            | string | @versionString    | Build version string   |
 | NSHumanReadableCopyright   | string | @companyCopyright | Copyright notice       |

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# EVE terminal command - do not edit
+# empty terminal command - do not edit
 
-_eve_encode() {
+_em_encode() {
     local LC_ALL=C
     local text="$1" char encoded='' i
     for (( i = 0; i < ${#text}; ++i )); do
@@ -15,8 +15,8 @@ _eve_encode() {
 }
 
 if command -v cygpath > /dev/null 2>&1; then
-    _eve_path() { cygpath -m "$(realpath "$1")"; }
-    _eve_cwd() {
+    _em_path() { cygpath -m "$(realpath "$1")"; }
+    _em_cwd() {
         case "$PWD" in
             /[a-zA-Z]|/[a-zA-Z]/*)
                 local tail="${PWD#/}"
@@ -24,33 +24,26 @@ if command -v cygpath > /dev/null 2>&1; then
                 local -u drive="${tail%"$rest"}"
                 printf '/%s:%s' "$drive" "${rest:-/}"
                 ;;
-            *)
-                local directory
-                directory="$(cygpath -m "$PWD")"
-                case "$directory" in
-                    //*) printf '%s' "${directory#//}" ;;
-                    *) printf '/%s' "$directory" ;;
-                esac
-                ;;
+            *) printf '%s' "$PWD" ;;
         esac
     }
 else
-    _eve_path() { realpath "$1"; }
-    _eve_cwd() { printf '%s' "$PWD"; }
+    _em_path() { realpath "$1"; }
+    _em_cwd() { printf '%s' "$PWD"; }
 fi
 
-eve() {
+em() {
     case "$1" in
-        command) printf '\033]1337;EVE;command;name=%s\007' "$(_eve_encode "$2")" ;;
-        preview) printf '\033]1337;EVE;preview;inline=1;width=%s;height=%s%s;path=%s\007' "${FZF_PREVIEW_COLUMNS:-100%}" "${FZF_PREVIEW_LINES:-100%}" "${3:+;$3}" "$(_eve_encode "${2:+$(_eve_path "$2")}")" ;;
+        command) printf '\033]1337;em;command;name=%s\007' "$(_em_encode "$2")" ;;
+        preview) printf '\033]1337;em;preview;inline=1;width=%s;height=%s%s;path=%s\007' "${FZF_PREVIEW_COLUMNS:-100%}" "${FZF_PREVIEW_LINES:-100%}" "${3:+;$3}" "$(_em_encode "${2:+$(_em_path "$2")}")" ;;
         finder)
             shift
             local request='' argument key value saved reply code payload
             for argument in "$@"; do
                 key="${argument%%=*}"
                 value="${argument#*=}"
-                [[ "$key" == dir ]] && value="$(_eve_path "$value")"
-                request+=";$key=$(_eve_encode "$value")"
+                [[ "$key" == dir ]] && value="$(_em_path "$value")"
+                request+=";$key=$(_em_encode "$value")"
             done
 
             (
@@ -58,17 +51,17 @@ eve() {
                 trap 'stty "$saved" < /dev/tty' EXIT INT
                 stty -echo -icanon < /dev/tty
                 if [[ -n "${TMUX:-}" ]]; then
-                    printf '\033Ptmux;\033\033]1337;EVE;finder%s\007\033\\' "$request" > /dev/tty
+                    printf '\033Ptmux;\033\033]1337;em;finder%s\007\033\\' "$request" > /dev/tty
                 else
-                    printf '\033]1337;EVE;finder%s\007' "$request" > /dev/tty
+                    printf '\033]1337;em;finder%s\007' "$request" > /dev/tty
                 fi
                 IFS= read -r -d $'\a' reply < /dev/tty
                 stty "$saved" < /dev/tty
 
-                reply="${reply#*EVE;finder;}"
+                reply="${reply#*em;finder;}"
                 code="${reply#status=}"
                 code="${code%%;*}"
-                [[ "$code" =~ ^[0-9]+$ ]] || { printf 'eve: finder reply has no status\n' >&2; exit 1; }
+                [[ "$code" =~ ^[0-9]+$ ]] || { printf 'em: finder reply has no status\n' >&2; exit 1; }
                 payload="${reply#*;key=}"
 
                 [[ "$request" == *";expect="* ]] && printf '%s\n' "$(printf '%s' "${payload%%:*}" | base64 --decode)"
@@ -76,10 +69,10 @@ eve() {
                 exit "$code"
             )
             ;;
-        *) printf "eve: unknown command '%s'; use command, preview or finder\n" "$1" >&2; return 1 ;;
+        *) printf "em: unknown command '%s'; use command, preview or finder\n" "$1" >&2; return 1 ;;
     esac
 }
 
 if [[ "${BASH_SOURCE[0]:-}" == "$0" ]]; then
-    eve "$@"
+    em "$@"
 fi

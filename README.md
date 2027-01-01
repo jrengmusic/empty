@@ -1,25 +1,25 @@
-# EVE
+# empty
 **Embeddable Viewport Endpoint**
 
-EVE is the fastest modern terminal emulator built with lock free audio architecture discipline. "Fastest" is profiled, measured, and compared head to head with the most popular modern terminal emulators available.
+`empty` is the fastest modern terminal emulator built with lock-free audio architecture discipline. "Fastest" is profiled, measured, and compared head to head with modern terminal emulators.
 
 ---
 
 ## Why
 
-A terminal's content should never be destroyed — not by SIGWINCH, not by a window resize. EVE is a terminal whose content survives every resize, and whose surface composes with Finder-grade file navigation.
+A terminal's content must never be destroyed by SIGWINCH or a window resize. `empty` keeps terminal content intact across every resize and composes with Finder-grade file navigation.
 
-EVE is a JAM application, not a terminal. Every widget is a `jam::Component`. The terminal is one Component — the center core — among ours.
+`empty` is a JAM application, not a legacy terminal. Every widget is a `jam::Component`. The terminal is one `jam::Component` at the center of the surface.
 
 ---
 
 ## Architecture
 
-EVE is built as an audio plugin is built: Model, View, Processor. The Model holds the state. The Processor — the clock's tick, under audio discipline — owns terminal emulation. The View Components are dumb: they paint and own nothing.
+`empty` uses audio plugin architecture: Model, View, Processor. The Model holds state. The Processor owns terminal emulation on the clock's tick under lock-free audio discipline. View components stay dumb: they paint and own nothing.
 
-The clock's tick reads and writes the PTY and decodes the bytes. The message thread lays out and paints. Lock-free FIFOs join them. The terminal chain starts no thread. The Finder index and the document loader use worker threads. The terminal chain owns its clock, and the TTY clocks it in the PTY's own rhythm.
+The clock tick reads and writes the PTY and decodes VT bytes. The message thread lays out and paints. Lock-free FIFOs join them. The terminal chain starts no thread of its own; the TTY clocks it in the PTY's rhythm. Background workers handle `jam::FinderIndex`, `jam::DocumentLoader`, and `jam::GitDocument::parseStatus`.
 
-Rendering never touches the terminal. Images from the terminal arrive as bytes, one way, to the message thread, and real `jam::Component` widgets draw them.
+Rendering never touches the terminal. Terminal images arrive as bytes to the message thread, where ephemeral `jam::ImagePreviewComponent` widgets draw them.
 
 The specification is [SPEC.md](SPEC.md).
 
@@ -33,7 +33,7 @@ The specification is [SPEC.md](SPEC.md).
 
 | terminal  | 1M      | 10M     | 100M     |
 |-----------|---------|---------|----------|
-| EVE       | 0.543 s | 5.474 s | 53.668 s |
+| empty     | 0.543 s | 5.474 s | 53.668 s |
 | WezTerm   | 0.617 s | 6.299 s | 1:00.90  |
 | Ghostty   | 0.642 s | 6.421 s | 1:02.08  |
 | kitty     | 0.696 s | 6.915 s | 1:06.38  |
@@ -41,22 +41,23 @@ The specification is [SPEC.md](SPEC.md).
 
 ### Terminal
 
-- Runs `$SHELL` (else `/bin/zsh`) on macOS and the MSYS2 zsh on Windows. On Windows, when that shell does not open, EVE tries PowerShell, then `cmd.exe`. The `shell` row of `## settings` sets a different shell. The shell integration supports zsh, bash and PowerShell: OSC 7 (working folder) and OSC 133 A, C, D (prompt and command marks). EVE also handles OSC 0 and 2 (title), OSC 8 (hyperlink; a click opens it through `openFile`), OSC 11 (background colour query), OSC 52 (clipboard write), DEC 2026 (synchronized output), XTVERSION and DECRQM. `SPEC.md` has the table.
-- History lines are kept in a record on disk; the `history capacity` row of `## settings` sets how many (10000 by default).
+- Runs `$SHELL` (else `/bin/zsh`) on macOS and MSYS2 zsh on Windows (`empty-cygwinPTY`). On Windows, when that shell does not open, `empty` tries PowerShell, then `cmd.exe`. The `shell` row of `## settings` sets a different shell. Shell integration supports zsh, bash, PowerShell, and `cmd.exe`: OSC 7 (working folder), OSC 133 A, B, C, D (prompt and command marks; `cmd.exe` emits OSC 7 and OSC 133 A/B via `PROMPT`), and GUI-layer prompt rendering (`EmptyStyle` via `StyleSheet::registerDocument` + in-process `jam::GitDocument::parseStatus` / `jam::IgnoreRules` / `jam::GitConfig`) with zero child process spawns in shell hooks. `empty` also handles OSC 0 and 2 (title), OSC 8 (hyperlink), OSC 11 (background colour query), OSC 52 (clipboard write), DEC 2026 (synchronized output), XTVERSION, and DECRQM. `SPEC.md` has the table.
+- History lines live in a record on disk (`jam::Swap`); `history capacity` in `## settings` sets the line cap (10000 by default).
 - Reflow belongs to the view: wrapping follows the view's own width, never the PTY window size.
-- Normal and visual modes with vim keys over the terminal content. The text editor carries its default keys, and a config row overrides a key by its command name.
+- `EmptyStyle` enriches `ls` output strictly on the existing `file://` URI / `ReflowDocument` lane via `StyleSheet::registerDocument` with themed Nerd Font icons and per-file Git status markers.
+- Normal, visual, and open modes provide vim keys over terminal content.
 
 ### Shell API
 
-The shell integration adds an `eve` command to `PATH`, so a script or a child process can run it. It speaks EVE's envelope, `ESC ] 1337 ; EVE ; <operation> ; <args> BEL`:
+Shell integration adds `em` to `PATH`. It speaks `empty`'s envelope, `ESC ] 1337 ; em ; <operation> ; <args> BEL`:
 
-- `eve command <name>` — runs an EVE command, the same command a key binding runs.
-- `eve preview <file> [argument]` — shows the image file at the cursor. No image bytes cross the terminal. The argument is one iTerm2 argument string, such as `width=20` or `width=20;height=10`. In an fzf preview command, `eve preview {}` fills the preview box. `eve preview` with no file shows nothing.
-- `eve finder [args]` — opens the FuzzyFinder popup over the filesystem or a piped list, and replies with the selected path(s).
+- `em command <name>` — runs an `empty` command, the same command a key binding runs.
+- `em preview <file> [argument]` — shows the image file in the preview box without image bytes crossing the terminal. In an fzf preview command, `em preview {}` fills the preview box; `em preview` with no file clears it.
+- `em finder [args]` — opens the FuzzyFinder popup over the filesystem or a piped list and replies with the selected path(s).
 
 ### Formats and platforms
 
-Standalone, VST, VST3 and AU, on macOS (Intel and Apple silicon) and Windows. END hosts EVE in every pane.
+Standalone, VST, VST3, and AU on macOS (Intel and Apple silicon) and Windows. END hosts `empty` in every pane.
 
 ---
 
@@ -68,16 +69,17 @@ Standalone, VST, VST3 and AU, on macOS (Intel and Apple silicon) and Windows. EN
 cast cast/spell.md --debug
 ```
 
-`project-info.md` is the source of the build metadata; `CMakeLists.txt` is generated from it.
+`project-info.md` is the SSOT for build metadata; `CMakeLists.txt` is generated from it.
 
-On first launch, EVE writes its config to `~/.config/end/eve/display.md` (display settings, key bindings, settings, and window chrome). EVE reads its theme from `~/.config/end/eve/theme.md` and writes defaults when that file is missing or older. `Source/layout/style.css` defines the theme tree: `:root` palette, `.appearance` colours and fonts (ANSI 0–16 and 188, with 16 blank), `.metrics`, `@font-face` fonts, and `.markdown` overrides. Each `.DARK` block holds the dark values of its base block. Every key uses lower-case words. Valid disk files overlay binary defaults row by row; errors keep defaults and show in EVE's overlay.
+On first launch, `empty` writes its config to `~/.config/end/empty/display.md` (display toggles, `## prompt` layout, key bindings, settings, and window chrome). `empty` reads its theme from `~/.config/end/empty/theme.md` and writes defaults when that file is missing or older. `Source/layout/style.css` defines the theme tree: `:root` palette, `.appearance` colours and fonts, `.metrics`, `.icons` (`## icons` Nerd Font glyph overrides), `@font-face` fonts, and `.markdown` overrides. Each `.DARK` block holds the dark values of its base block. Valid disk files overlay binary defaults row by row; errors keep defaults and show in `empty`'s overlay.
 
 | Feature | Status |
 |---------|--------|
-| Image preview in the text (images, GIF animation) | In progress |
-| Terminal images taken over from iTerm2, Sixel and Kitty, shown by Preview | In progress |
-| Column lists from `ls`, in OPEN mode; `ctrl+shift+j` and `ctrl+shift+k` move the column list | Done |
-| FuzzyFinder at the prompt: fzf search and Finder browse | In progress |
+| Image preview in the text (images, GIF animation, ephemeral overlay) | Done |
+| Terminal images from iTerm2, Sixel, and Kitty via Preview | Done |
+| Column lists from `ls` with icons and Git status on the URI/reflow lane; `ctrl+shift+j` / `ctrl+shift+k` move the column list | Done |
+| FuzzyFinder at the prompt: fzf search and Finder browse | Done |
+| Native shell prompt (`EmptyStyle` via `StyleSheet::registerDocument`, in-process `jam::GitDocument::parseStatus`) | Done |
 | Markdown files open as a full view, rendered as Whelmed renders them | Done |
 
 ---

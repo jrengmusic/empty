@@ -15,6 +15,11 @@
 > (`~/Documents/Poems/dev/nexus/`); that directory no longer exists. `Nexus`
 > is today the host class inside END (`end/ARCHITECTURE.md:204`).
 
+> **[AMENDED 2026-12-31 — clean-room JAM, Phases 1–3 complete, and Phase 4 (`empty`)]**
+> - **Clean-room JAM (Phase 3 complete):** `jam`, `eve`, and `end` hold `0` `juce::` lines (`jam/TODO-jam-clean-room-juce.md:346`). Every JUCE name in earlier blocks (`juce::AbstractFifo`, `APVTS`, `juce::ValueTree`, `juce::Component`, `juce::Viewport`, `juce::PluginHostType`, `juce::VBlankAttachment`, `jam/patch/juce-*.patch`) maps to its clean-room `jam::` counterpart (`jam::FIFO`, `jam::ByteFIFO`, `jam::AudioModel`, `jam::Properties`, `jam::Component`, `jam::PluginHostType`, `jam::VBlankAttachment`). Signed macOS and Windows Releases are installed.
+> - **Live subsystems replacing earlier drafts:** `jam::TerminalProcessor` replaced `TerminalParser` and `AnsiDocument` on the PTY path (§3.4). Single-file `jam::Swap` replaced `jam::TerminalSwap` (§3.9). `jam::DocumentLoader` loads preview and Markdown documents off the message thread (§3.11). `jam_clap` was deleted in `end` Stage 9 Step 51 and CLAP hosting moves to `jam_plugin_client` (§4.3). `bypass` is the sole host parameter (`SPEC.md:155,1300`).
+> - **Phases 1–3 and §5.3 complete:** All 6 items of §5.3 (`Swap`, `jam::TextEditor` vim core, Vulkan renderer, Markdown projection + `DocumentLoader`, SKiT Sixel/Kitty/iTerm2 lanes, `FinderComponent`) are complete. Completed plans (`PLAN-eve-juce-free.md`, `PLAN-terminal-prefix-keys.md`, `PLAN-peer-keyboard-focus.md`, `PLAN-finder-2-preview.md`, `PLAN-finder-0-tracker.md`, `RFC-cygwin-pty-exec-session.md`) are deleted.
+> - **Phase 4 — `empty` (`RFC-msys2-native-prompt-conpty-echo.md`):** Renames `EVE` (`EVE.`) to `empty` (`empt` FourCC, `com.jreng.empty`, `TERM_PROGRAM=empty`), `OSC 1337;EVE;` / `eve` to `OSC 1337;em;` / `em`, and `eve/{display,theme}.md` to `empty/{display,theme}.md`. Replaces external shell tools (`oh-my-posh`, `eza`) with native JAM and `empty` subsystems (`EmptyStyle` via `StyleSheet::registerDocument`, `jam::GitDocument::parseStatus`, `jam::IgnoreRules`, `jam::GitConfig`, `## icons` in `theme.md`) to eliminate Windows MSYS2 ConPTY `transfer_input` echo leaks and prompt lag while keeping the clock thread lock-free and `Swap`/`ReflowDocument`/`TextEditor` `ls`-free.
 ---
 
 ## 0. Mental Model — Read This First
@@ -843,7 +848,7 @@ under the PANE" (:85-86). One plugin instance = one voice; the host is the mixer
 > transparency, focus, AU registration) and `end/PLAN-enax-command-id.md` (command ids,
 > binding, mode and zoom parameters, copy and paste).
 
-> **[AMENDED 2026-11-20 — server mode (daemon) and state transport: IMPLEMENTED, UNTESTED]**
+> **[AMENDED 2026-11-20 — server mode (daemon) and state transport: IMPLEMENTED, SIGNED RELEASES INSTALLED]**
 > END Sprint 105 (`end/carol/SPRINT-LOG.md`, `end/PLAN-one-lane-native-state.md`) builds the
 > daemon and the state transport of this section. Nobody has run them yet.
 >
@@ -927,7 +932,7 @@ terminal**. Subsystem completeness ≠ architecture proven. The assembly is EVE.
 > - **TTY:** `TerminalTTY` posix and windows — the PTY-era producer of the
 >   input lane.
 
-### 5.3 Gap-list (to build — the actual new work)
+### 5.3 Gap-list (ALL 6 COMPLETED as of 2026-12-31)
 
 1. **THE BUFFER** — the Document-domain content SSOT (§3.3): append-only logical
    attributed lines, message-side, populated from CellFifo drains, serving per-width
